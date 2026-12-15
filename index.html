@@ -1,0 +1,3382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1" />
+  <meta name="theme-color" content="#c45c3e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Wade旅行计划 · 关东环线十日</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Shippori+Mincho:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-polylinedecorator@1.6.0/dist/leaflet.polylineDecorator.js"></script>
+  <style>
+    :root {
+      --ink: #1c2430;
+      --ink-soft: #3d4a5c;
+      --mist: rgba(255, 252, 248, 0.78);
+      --mist-strong: rgba(255, 252, 248, 0.92);
+      --line: rgba(28, 36, 48, 0.1);
+      --accent: #c45c3e;
+      --accent-deep: #9a3f28;
+      --sea: #2f6f7e;
+      --shadow: 0 18px 50px rgba(28, 36, 48, 0.14);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: "Noto Sans SC", system-ui, sans-serif;
+      color: var(--ink);
+      background: #d8e2e8;
+    }
+
+    #map { position: absolute; inset: 0; z-index: 1; }
+
+    .atmosphere {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse 55% 45% at 12% 18%, rgba(255, 248, 240, 0.55), transparent 60%),
+        linear-gradient(90deg, rgba(20, 28, 36, 0.18) 0%, transparent 34%);
+    }
+
+    .sidebar {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      bottom: 20px;
+      width: min(400px, calc(100vw - 40px));
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      border-radius: 24px;
+      background: var(--mist);
+      backdrop-filter: blur(22px) saturate(1.25);
+      -webkit-backdrop-filter: blur(22px) saturate(1.25);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      animation: slideIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-24px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .sidebar-header {
+      padding: 24px 22px 16px;
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 18px;
+      height: 1.5px;
+      background: var(--accent);
+    }
+
+    .sidebar-header h1 {
+      font-family: "Shippori Mincho", serif;
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.25;
+    }
+
+    .sidebar-header p {
+      margin-top: 8px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--ink-soft);
+    }
+
+    .meta-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .chip {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(47, 111, 126, 0.1);
+      color: var(--sea);
+      font-weight: 500;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+      padding: 12px 14px 0;
+      flex-shrink: 0;
+    }
+
+    .tab {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 10px 8px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-soft);
+      cursor: pointer;
+    }
+
+    .tab:hover { background: rgba(28, 36, 48, 0.05); }
+    .tab.active {
+      background: rgba(196, 92, 62, 0.12);
+      color: var(--accent-deep);
+    }
+
+    .panel-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 14px 20px;
+      scrollbar-width: thin;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; animation: fadeUp 0.35s ease both; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .overview-card {
+      background: var(--mist-strong);
+      border: 1px solid rgba(255, 255, 255, 0.7);
+      border-radius: 16px;
+      padding: 15px;
+      margin-bottom: 12px;
+    }
+
+    .overview-card h3 {
+      font-family: "Shippori Mincho", serif;
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+    .overview-card p {
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--ink-soft);
+    }
+
+    .flight-list, .note-list { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+
+    .flight-item, .note-item {
+      border-radius: 14px;
+      padding: 12px;
+      background: rgba(28, 36, 48, 0.04);
+      border: 1px solid rgba(28, 36, 48, 0.06);
+    }
+
+    .flight-item.outbound { border-left: 3px solid var(--sea); }
+    .flight-item.inbound { border-left: 3px solid var(--accent); }
+
+    .flight-label {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .flight-label strong { font-size: 13px; }
+    .flight-label em {
+      font-style: normal;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(47, 111, 126, 0.12);
+      color: var(--sea);
+    }
+
+    .flight-item.inbound .flight-label em {
+      background: rgba(196, 92, 62, 0.12);
+      color: var(--accent-deep);
+    }
+
+    .flight-route { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+    .flight-meta, .note-item { font-size: 12px; line-height: 1.55; color: var(--ink-soft); }
+    .flight-meta b, .note-item b { color: var(--ink); font-weight: 600; }
+
+    .todo-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      border-radius: 14px;
+      padding: 12px;
+      background: rgba(28, 36, 48, 0.04);
+      border: 1px solid rgba(28, 36, 48, 0.06);
+      cursor: pointer;
+    }
+
+    .todo-item:hover { background: rgba(196, 92, 62, 0.06); }
+
+    .todo-item.done {
+      opacity: 0.55;
+      background: rgba(47, 111, 126, 0.06);
+    }
+
+    .todo-item.done .todo-title { text-decoration: line-through; }
+
+    .todo-item input {
+      margin-top: 3px;
+      accent-color: var(--sea);
+      flex-shrink: 0;
+    }
+
+    .todo-level {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .todo-level.high {
+      background: rgba(196, 92, 62, 0.16);
+      color: var(--accent-deep);
+    }
+
+    .todo-level.mid {
+      background: rgba(196, 140, 62, 0.16);
+      color: #9a5b12;
+    }
+
+    .todo-level.low {
+      background: rgba(47, 111, 126, 0.12);
+      color: var(--sea);
+    }
+
+    .todo-title {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 4px;
+      line-height: 1.4;
+    }
+
+    .todo-desc {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--ink-soft);
+    }
+
+    .todo-progress {
+      font-size: 12px;
+      color: var(--ink-soft);
+      margin-bottom: 10px;
+    }
+
+    .cost-summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .cost-sum-card {
+      border-radius: 12px;
+      padding: 12px;
+      background: rgba(28, 36, 48, 0.04);
+      border: 1px solid rgba(28, 36, 48, 0.06);
+    }
+
+    .cost-sum-card.total {
+      grid-column: 1 / -1;
+      background: rgba(196, 92, 62, 0.08);
+      border-color: rgba(196, 92, 62, 0.14);
+    }
+
+    .cost-sum-card .label {
+      font-size: 11px;
+      color: var(--ink-soft);
+      margin-bottom: 4px;
+    }
+
+    .cost-sum-card .amount {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .cost-sum-card .sub {
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--ink-soft);
+    }
+
+    .cost-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+
+    .cost-table th {
+      text-align: left;
+      font-size: 11px;
+      color: var(--ink-soft);
+      font-weight: 600;
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .cost-table td {
+      padding: 8px 4px;
+      border-bottom: 1px solid rgba(28, 36, 48, 0.06);
+      vertical-align: top;
+      line-height: 1.45;
+    }
+
+    .cost-table .yen {
+      white-space: nowrap;
+      font-weight: 700;
+      text-align: right;
+      line-height: 1.35;
+    }
+
+    .cny-ref {
+      display: block;
+      margin-top: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--sea);
+    }
+
+    .cost-sum-card .amount-cny {
+      margin-top: 4px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--sea);
+      letter-spacing: 0.01em;
+    }
+
+    .cost-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 999px;
+      margin-right: 4px;
+    }
+
+    .cost-tag.transit {
+      background: rgba(47, 111, 126, 0.12);
+      color: var(--sea);
+    }
+
+    .cost-tag.hotel {
+      background: rgba(196, 92, 62, 0.12);
+      color: var(--accent-deep);
+    }
+
+    .route-flow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 12px;
+    }
+
+    .route-pill {
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: rgba(28, 36, 48, 0.06);
+      font-weight: 500;
+    }
+
+    .route-arrow { color: var(--accent); font-size: 12px; opacity: 0.7; }
+
+    .day-block {
+      margin-bottom: 12px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      overflow: hidden;
+    }
+
+    .day-block.open { background: var(--mist-strong); }
+
+    .day-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .day-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.15);
+    }
+
+    .day-head-text { flex: 1; min-width: 0; }
+    .day-head-text strong { display: block; font-size: 14px; margin-bottom: 2px; }
+    .day-head-text span { font-size: 12px; color: var(--ink-soft); }
+
+    .chevron {
+      width: 18px;
+      height: 18px;
+      opacity: 0.45;
+      transition: transform 0.25s;
+      flex-shrink: 0;
+    }
+
+    .day-block.open .chevron { transform: rotate(180deg); }
+    .day-body { display: none; padding: 0 14px 14px; }
+    .day-block.open .day-body { display: block; }
+
+    .transit-box {
+      margin: 0 0 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(47, 111, 126, 0.08);
+      border: 1px solid rgba(47, 111, 126, 0.12);
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--ink-soft);
+    }
+
+    .transit-box b { color: var(--sea); }
+
+    .transit-box.has-gmaps {
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+    }
+
+    .transit-box.has-gmaps:hover {
+      background: rgba(47, 111, 126, 0.14);
+      border-color: rgba(47, 111, 126, 0.28);
+    }
+
+    .transit-box.has-gmaps:active { transform: scale(0.99); }
+
+    .gmaps-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #fff;
+      border: 1px solid rgba(47, 111, 126, 0.22);
+      color: var(--sea);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .gmaps-cta:hover { background: rgba(47, 111, 126, 0.08); }
+
+    .stay-box {
+      margin-bottom: 10px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      line-height: 1.5;
+    }
+
+    .poi-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 10px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .poi-item:hover, .poi-item.active { background: rgba(196, 92, 62, 0.08); }
+
+    .poi-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-top: 5px;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.8);
+    }
+
+    .poi-text strong { display: block; font-size: 13px; margin-bottom: 2px; }
+    .poi-text span { font-size: 12px; color: var(--ink-soft); line-height: 1.45; }
+    .poi-transit {
+      display: block;
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--sea);
+      font-weight: 500;
+    }
+
+    .map-controls {
+      position: fixed;
+      right: 20px;
+      top: 20px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      background: var(--mist-strong);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 10px 28px rgba(28, 36, 48, 0.12);
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .legend {
+      position: fixed;
+      right: 20px;
+      bottom: 24px;
+      z-index: 1000;
+      background: var(--mist);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      border-radius: 16px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow);
+      font-size: 11px;
+      color: var(--ink-soft);
+    }
+
+    .legend strong { display: block; color: var(--ink); font-size: 12px; margin-bottom: 8px; }
+    .legend-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+
+    .legend-line {
+      width: 36px;
+      height: 3px;
+      position: relative;
+      border: none;
+      border-radius: 2px;
+      background: repeating-linear-gradient(
+        90deg,
+        #1d6feb 0 8px,
+        transparent 8px 14px
+      );
+      background-size: 28px 3px;
+      animation: legend-flow 2.4s linear infinite;
+    }
+
+    @keyframes legend-flow {
+      to { background-position: 28px 0; }
+    }
+
+    .legend-line::after {
+      content: "";
+      position: absolute;
+      right: -2px;
+      top: -5px;
+      border: 5px solid transparent;
+      border-left: 9px solid #1d6feb;
+    }
+
+    .leaflet-overlay-pane path.route-flow-line {
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      animation: route-dash-flow 2.8s linear infinite;
+    }
+
+    @keyframes route-dash-flow {
+      to { stroke-dashoffset: -36; }
+    }
+
+    .custom-marker { background: transparent; border: none; }
+
+    .pin {
+      width: 34px;
+      height: 34px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25);
+      border: 2px solid #fff;
+      cursor: pointer;
+    }
+
+    .pin span {
+      transform: rotate(45deg);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .pin.is-active,
+    .leaflet-marker-icon:hover .pin {
+      transform: rotate(-45deg) scale(1.14);
+    }
+
+    .leaflet-tooltip.poi-tip {
+      background: rgba(28, 36, 48, 0.92);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 12px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+      font-family: "Noto Sans SC", sans-serif;
+    }
+
+    .leaflet-tooltip.poi-tip::before { display: none; }
+    .poi-tip .tip-day { font-size: 10px; opacity: 0.7; margin-bottom: 3px; }
+    .poi-tip .tip-name { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+    .poi-tip .tip-desc { font-size: 12px; opacity: 0.85; line-height: 1.4; max-width: 220px; }
+    .poi-tip .tip-transit { font-size: 11px; margin-top: 6px; color: #9ed0db; }
+
+
+    /* —— Day1：2D 地图上的立体酒店 + 连线耗时 —— */
+    .scene-badge {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 950;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(20, 28, 36, 0.78);
+      color: #f7f3ee;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+      pointer-events: none;
+    }
+    .scene-badge.is-on { display: inline-flex; }
+    .scene-badge em {
+      font-style: normal;
+      color: #f0b090;
+      font-weight: 700;
+    }
+    .custom-marker.iso-wrap,
+    .custom-marker.dur-wrap {
+      background: transparent !important;
+      border: none !important;
+    }
+    /* 小房子：等轴测 SVG，一眼能看懂 */
+    .mini-house {
+      width: 100px;
+      height: 120px;
+      position: relative;
+      cursor: pointer;
+      font-family: "Noto Sans SC", sans-serif;
+      animation: iso-bob 3.4s ease-in-out infinite;
+      filter: drop-shadow(0 12px 14px rgba(28, 36, 48, 0.24));
+    }
+    .mini-house__svg {
+      display: block;
+      width: 72px;
+      height: 68px;
+      margin: 0 auto;
+    }
+    .mini-house__label {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      min-width: 92px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: rgba(255, 252, 248, 0.96);
+      border: 1px solid rgba(255,255,255,0.85);
+      box-shadow: 0 8px 18px rgba(28,36,48,0.16);
+      text-align: center;
+    }
+    .mini-house__label strong {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      color: #1c2430;
+      line-height: 1.2;
+    }
+    .mini-house__label span {
+      display: block;
+      margin-top: 2px;
+      font-size: 10px;
+      color: #c45c3e;
+      font-weight: 700;
+    }
+    .iso-airport {
+      width: 72px;
+      height: 78px;
+      position: relative;
+      animation: iso-bob 3.4s ease-in-out infinite;
+      animation-delay: 0.35s;
+      cursor: pointer;
+      filter: drop-shadow(0 10px 14px rgba(28,36,48,0.22));
+      font-family: "Noto Sans SC", sans-serif;
+    }
+    .iso-airport__glyph {
+      width: 40px;
+      height: 40px;
+      margin: 0 auto;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #3d8a9a, #2f6f7e);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      font-weight: 800;
+      box-shadow: 0 8px 16px rgba(47, 111, 126, 0.35);
+      transform: perspective(120px) rotateX(18deg) rotateY(-12deg);
+    }
+    .iso-airport__label {
+      margin-top: 6px;
+      text-align: center;
+      padding: 4px 7px;
+      border-radius: 9px;
+      background: rgba(255,252,248,0.95);
+      box-shadow: 0 6px 14px rgba(28,36,48,0.14);
+      font-size: 10px;
+      font-weight: 800;
+      color: #1c2430;
+    }
+    /* 迪士尼城堡浮标 */
+    .iso-disney {
+      width: 110px;
+      height: 128px;
+      position: relative;
+      cursor: pointer;
+      font-family: "Noto Sans SC", sans-serif;
+      animation: iso-bob 3.2s ease-in-out infinite;
+      filter: drop-shadow(0 12px 16px rgba(196, 92, 62, 0.28));
+    }
+    .iso-disney__svg {
+      display: block;
+      width: 84px;
+      height: 78px;
+      margin: 0 auto;
+    }
+    .iso-disney__spark {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #ffd27a;
+      box-shadow: 0 0 8px #ffd27a;
+      animation: spark-twinkle 1.6s ease-in-out infinite;
+    }
+    .iso-disney__spark:nth-child(1) { top: 6px; left: 18px; animation-delay: 0s; }
+    .iso-disney__spark:nth-child(2) { top: 2px; right: 22px; animation-delay: 0.4s; }
+    .iso-disney__spark:nth-child(3) { top: 28px; right: 10px; animation-delay: 0.8s; width: 4px; height: 4px; }
+    @keyframes spark-twinkle {
+      0%, 100% { opacity: 0.25; transform: scale(0.7); }
+      50% { opacity: 1; transform: scale(1.25); }
+    }
+    .iso-disney__label {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      min-width: 96px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: linear-gradient(165deg, rgba(255,248,240,0.97), rgba(255,236,220,0.95));
+      border: 1px solid rgba(255, 200, 160, 0.85);
+      box-shadow: 0 8px 18px rgba(196, 92, 62, 0.18);
+      text-align: center;
+    }
+    .iso-disney__label strong {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      color: #1c2430;
+    }
+    .iso-disney__label span {
+      display: block;
+      margin-top: 2px;
+      font-size: 10px;
+      color: #c45c3e;
+      font-weight: 700;
+    }
+    .iso-spot {
+      width: 88px;
+      height: 96px;
+      position: relative;
+      cursor: pointer;
+      font-family: "Noto Sans SC", sans-serif;
+      animation: iso-bob 3.3s ease-in-out infinite;
+      animation-delay: 0.2s;
+      filter: drop-shadow(0 10px 14px rgba(28,36,48,0.22));
+    }
+    .iso-spot__glyph {
+      width: 42px;
+      height: 42px;
+      margin: 0 auto;
+      border-radius: 14px;
+      background: linear-gradient(145deg, #4a9bb8, #2f6f8a);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      font-weight: 800;
+      box-shadow: 0 8px 16px rgba(47, 111, 138, 0.35);
+      transform: perspective(120px) rotateX(18deg) rotateY(-12deg);
+    }
+    .iso-spot__label {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      min-width: 88px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: rgba(255,252,248,0.96);
+      border: 1px solid rgba(255,255,255,0.85);
+      box-shadow: 0 8px 18px rgba(28,36,48,0.16);
+      text-align: center;
+    }
+    .iso-spot__label strong {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      color: #1c2430;
+      line-height: 1.2;
+    }
+    .iso-spot__label span {
+      display: block;
+      margin-top: 2px;
+      font-size: 10px;
+      color: #2f6f8a;
+      font-weight: 700;
+    }
+    /* 温泉旅馆浮标：蒸汽上升 */
+    .iso-onsen {
+      width: 108px;
+      height: 132px;
+      position: relative;
+      cursor: pointer;
+      font-family: "Noto Sans SC", sans-serif;
+      animation: iso-bob 3.1s ease-in-out infinite;
+      filter: drop-shadow(0 12px 16px rgba(47, 111, 126, 0.28));
+    }
+    .iso-onsen__svg {
+      display: block;
+      width: 86px;
+      height: 82px;
+      margin: 0 auto;
+    }
+    .iso-onsen__steam {
+      position: absolute;
+      top: 2px;
+      left: 50%;
+      width: 10px;
+      height: 18px;
+      margin-left: -5px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.05), rgba(220,240,245,0.85));
+      filter: blur(1.5px);
+      animation: steam-rise 2.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .iso-onsen__steam:nth-child(1) { margin-left: -16px; animation-delay: 0s; width: 8px; }
+    .iso-onsen__steam:nth-child(2) { margin-left: -4px; animation-delay: 0.45s; height: 22px; }
+    .iso-onsen__steam:nth-child(3) { margin-left: 8px; animation-delay: 0.9s; width: 7px; }
+    @keyframes steam-rise {
+      0% { opacity: 0; transform: translateY(10px) scaleX(0.7); }
+      35% { opacity: 0.9; }
+      100% { opacity: 0; transform: translateY(-16px) scaleX(1.25); }
+    }
+    .iso-onsen__label {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      min-width: 100px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: linear-gradient(165deg, rgba(240,252,255,0.97), rgba(220,240,245,0.95));
+      border: 1px solid rgba(160, 210, 220, 0.9);
+      box-shadow: 0 8px 18px rgba(47, 111, 126, 0.18);
+      text-align: center;
+    }
+    .iso-onsen__label strong {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      color: #1c2430;
+      line-height: 1.2;
+    }
+    .iso-onsen__label span {
+      display: block;
+      margin-top: 2px;
+      font-size: 10px;
+      color: #2f6f7e;
+      font-weight: 700;
+    }
+    /* 富士山浮标 */
+    .iso-fuji {
+      width: 120px;
+      height: 140px;
+      position: relative;
+      cursor: pointer;
+      font-family: "Noto Sans SC", sans-serif;
+      animation: iso-bob 3.6s ease-in-out infinite;
+      filter: drop-shadow(0 14px 18px rgba(60, 80, 120, 0.28));
+    }
+    .iso-fuji__svg {
+      display: block;
+      width: 100px;
+      height: 88px;
+      margin: 0 auto;
+    }
+    .iso-fuji__cloud {
+      position: absolute;
+      top: 18px;
+      width: 22px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.75);
+      box-shadow: 0 0 8px rgba(255,255,255,0.5);
+      animation: fuji-drift 4.5s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .iso-fuji__cloud:nth-child(1) { left: 8px; animation-delay: 0s; }
+    .iso-fuji__cloud:nth-child(2) { right: 6px; top: 28px; width: 16px; height: 6px; animation-delay: 1.2s; }
+    @keyframes fuji-drift {
+      0%, 100% { opacity: 0.35; transform: translateX(0); }
+      50% { opacity: 0.95; transform: translateX(6px); }
+    }
+    .iso-fuji__label {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      min-width: 88px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: linear-gradient(165deg, rgba(248,250,255,0.97), rgba(230,236,248,0.95));
+      border: 1px solid rgba(180, 198, 230, 0.9);
+      box-shadow: 0 8px 18px rgba(60, 80, 120, 0.18);
+      text-align: center;
+    }
+    .iso-fuji__label strong {
+      display: block;
+      font-size: 11px;
+      font-weight: 800;
+      color: #1c2430;
+    }
+    .iso-fuji__label span {
+      display: block;
+      margin-top: 2px;
+      font-size: 10px;
+      color: #4a6a9a;
+      font-weight: 700;
+    }
+    @keyframes iso-bob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+    .route-duration {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px 7px 8px;
+      border-radius: 999px;
+      background: rgba(29, 111, 235, 0.95);
+      color: #fff;
+      text-align: left;
+      box-shadow: 0 10px 22px rgba(29, 111, 235, 0.32);
+      font-family: "Noto Sans SC", sans-serif;
+      white-space: nowrap;
+      animation: iso-bob 2.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .route-duration--train {
+      background: linear-gradient(135deg, rgba(29, 111, 235, 0.98), rgba(36, 90, 190, 0.95));
+      box-shadow: 0 10px 22px rgba(29, 111, 235, 0.36);
+    }
+    .route-duration--bus {
+      background: linear-gradient(135deg, rgba(230, 126, 34, 0.98), rgba(200, 95, 20, 0.95));
+      box-shadow: 0 10px 22px rgba(230, 126, 34, 0.36);
+    }
+    .route-duration--walk,
+    .route-duration--view {
+      background: rgba(90, 104, 122, 0.92);
+      box-shadow: 0 8px 18px rgba(60, 70, 85, 0.28);
+    }
+    .route-duration__glyph {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      background: rgba(255,255,255,0.2);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .route-duration__glyph svg { display: block; width: 20px; height: 20px; }
+    .route-duration__text { min-width: 0; }
+    .route-duration strong {
+      display: block;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .route-duration span {
+      display: block;
+      margin-top: 1px;
+      font-size: 10px;
+      opacity: 0.9;
+    }
+    .route-vehicle {
+      background: transparent !important;
+      border: none !important;
+    }
+    .route-vehicle__body {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 6px 12px rgba(28,36,48,0.28);
+      animation: vehicle-pulse 1.4s ease-in-out infinite;
+    }
+    .route-vehicle__body--train { background: #1d6feb; }
+    .route-vehicle__body--bus { background: #e67e22; }
+    .route-vehicle__body svg { width: 16px; height: 16px; display: block; }
+    @keyframes vehicle-pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+    .leaflet-overlay-pane path.route-flow-line--bus {
+      stroke: #e67e22;
+    }
+    .leaflet-overlay-pane path.route-flow-line--walk {
+      stroke: #8a94a6;
+    }
+    .legend-line--bus {
+      background: repeating-linear-gradient(
+        90deg,
+        #e67e22 0 10px,
+        transparent 10px 16px
+      );
+    }
+    .legend-line--bus::after { background: #e67e22; }
+    .mobile-toggle {
+      display: none;
+      position: fixed;
+      left: max(16px, env(safe-area-inset-left));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      z-index: 1100;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 999px;
+      padding: 13px 20px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 12px 28px rgba(196, 92, 62, 0.35);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    .mobile-scrim {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(20, 28, 36, 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .mobile-scrim.is-on {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sidebar-handle {
+      display: none;
+      width: 42px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(28, 36, 48, 0.18);
+      margin: 10px auto 2px;
+      flex-shrink: 0;
+    }
+
+    @media (max-width: 820px) {
+      .scene-badge {
+        top: max(10px, env(safe-area-inset-top));
+        right: 12px;
+        left: 12px;
+        width: auto;
+        max-width: none;
+        font-size: 11px;
+        padding: 8px 12px;
+        text-align: center;
+      }
+      .sidebar {
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: auto;
+        max-height: min(72vh, 640px);
+        border-radius: 22px 22px 0 0;
+        transform: translateY(105%);
+        transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        animation: none;
+        padding-bottom: env(safe-area-inset-bottom);
+        border-left: none;
+        border-right: none;
+        border-bottom: none;
+      }
+      .sidebar.open { transform: translateY(0); }
+      .sidebar-handle { display: block; }
+      .sidebar-header {
+        padding: 6px 18px 12px;
+      }
+      .sidebar-header h1 { font-size: 22px; }
+      .sidebar-header p { font-size: 12px; margin-top: 6px; }
+      .tabs {
+        padding: 0 10px;
+        gap: 4px;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .tabs::-webkit-scrollbar { display: none; }
+      .tab {
+        flex: 0 0 auto;
+        min-height: 40px;
+        padding: 8px 12px;
+        font-size: 13px;
+      }
+      .panel-scroll { padding: 10px 14px 96px; -webkit-overflow-scrolling: touch; }
+      .day-block { margin-bottom: 8px; }
+      .day-head { min-height: 52px; padding: 10px 12px; }
+      .poi-item { padding: 12px 8px; min-height: 48px; }
+      .gmaps-btn, .ctrl-btn {
+        min-height: 42px;
+        font-size: 13px;
+      }
+      .mobile-toggle { display: block; }
+      .mobile-scrim { display: block; }
+      .map-controls {
+        top: auto;
+        bottom: max(78px, calc(env(safe-area-inset-bottom) + 64px));
+        right: 12px;
+        left: auto;
+        flex-direction: column;
+        align-items: flex-end;
+      }
+      .legend { display: none; }
+      .cost-summary { grid-template-columns: 1fr; }
+      .cost-table { font-size: 12px; }
+      .route-flow { gap: 6px; }
+      .route-pill { font-size: 11px; padding: 4px 8px; }
+      /* 缩小浮标，避免挡地图 */
+      .mini-house, .iso-disney, .iso-onsen, .iso-fuji { transform: scale(0.82); transform-origin: bottom center; }
+      .route-duration { transform: scale(0.9); transform-origin: center; }
+      .leaflet-control-zoom {
+        margin-bottom: max(90px, calc(env(safe-area-inset-bottom) + 76px)) !important;
+        margin-right: 12px !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .mini-house, .iso-disney, .iso-onsen, .iso-fuji, .route-duration, .route-vehicle__body {
+          animation: none !important;
+        }
+      }
+    }
+
+    @media (max-width: 420px) {
+      .sidebar { max-height: 78vh; }
+      .eyebrow { font-size: 10px; }
+      .chip { font-size: 11px; padding: 4px 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="scene-badge" id="sceneBadge"><em>Day</em> 立体浮标 · 连线耗时</div>
+  <div class="atmosphere"></div>
+  <div class="mobile-scrim" id="mobileScrim" aria-hidden="true"></div>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-handle" aria-hidden="true"></div>
+    <div class="sidebar-header">
+      <div class="eyebrow">Travel Plan</div>
+      <h1>Wade旅行计划</h1>
+      <p>关东环线十日 · 公共交通 · 先迪士尼/东京 · 再镰仓箱根河口湖</p>
+      <div class="meta-row">
+        <span class="chip">2027.1.1 — 1.10</span>
+        <span class="chip">香港 ⇄ 成田</span>
+        <span class="chip">全公交版</span>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="overview">总览</button>
+      <button class="tab" data-tab="daily">每日详情</button>
+      <button class="tab" data-tab="budget">花费</button>
+      <button class="tab" data-tab="todo">待办提醒</button>
+    </div>
+
+    <div class="panel-scroll">
+      <div class="panel active" id="panel-overview">
+        <div class="overview-card">
+          <h3>航班信息（按你的机票）</h3>
+          <div class="flight-list">
+            <div class="flight-item outbound">
+              <div class="flight-label"><strong>去程</strong><em>UO870 · 香港快运</em></div>
+              <div class="flight-route">中国香港 → 东京</div>
+              <div class="flight-meta">
+                <b>1月1日 周五</b> · 10:50 — 15:55<br />
+                出发：香港国际机场 T2<br />
+                抵达：成田国际机场（预计）<br />
+                出关后动身：按到达+2小时 ≈ <b>17:55</b> 先去 CVS・湾酒店本馆・湾塔
+              </div>
+            </div>
+            <div class="flight-item inbound">
+              <div class="flight-label"><strong>回程</strong><em>HB321 · 大湾区航空</em></div>
+              <div class="flight-route">东京 → 中国香港</div>
+              <div class="flight-meta">
+                <b>1月10日 周日</b> · 15:10 — 19:50<br />
+                出发：成田国际机场 T2<br />
+                抵达：中国香港
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="overview-card">
+          <h3>行程脉络</h3>
+          <p>Day1 市川盐浜 CVS 湾酒店 · Day2 迪士尼后晚间进东京（酒店待定）· Day4 下午赴镰仓；1/9 回东京，1/10 成田返港。</p>
+          <div class="route-flow">
+            <span class="route-pill">成田</span><span class="route-arrow">→</span>
+            <span class="route-pill">迪士尼/盐浜</span><span class="route-arrow">→</span>
+            <span class="route-pill">东京市区</span><span class="route-arrow">→</span>
+            <span class="route-pill">镰仓</span><span class="route-arrow">→</span>
+            <span class="route-pill">箱根强罗</span><span class="route-arrow">→</span>
+            <span class="route-pill">河口湖</span><span class="route-arrow">→</span>
+            <span class="route-pill">东京</span><span class="route-arrow">→</span>
+            <span class="route-pill">成田返港</span>
+          </div>
+        </div>
+
+        <div class="overview-card">
+          <h3>交通与住宿提示</h3>
+          <div class="note-list">
+            <div class="note-item"><b>票券建议：</b>Suica/Pasmo；箱根自由乘车券；江之电一日券（可选）；河口湖周遊パス（缆车+天晴号+巴士2日 · ¥3300/人，约省 ¥700）。</div>
+            <div class="note-item"><b>住宿参考：</b>CVS・湾酒店本馆・湾塔（Day1 · 308）；东京市区酒店待定（Day2–3）；镰仓东诚可可尼（Day4 · 953）；强罗季之汤雪月花（Day5–6 · 2300）；富之湖酒店（Day7–8 · 800）；芝公园附近小酒店（Day9 回东京）。</div>
+            <div class="note-item"><b>路线调整：</b>Day2 早迪士尼、晚回 CVS 湾酒店取行李进东京；Day4 下午赴镰仓；1/9 回东京，1/10 成田返港。</div>
+          </div>
+        </div>
+
+        <div class="overview-card" id="overview-days"></div>
+      </div>
+
+      <div class="panel" id="panel-daily"></div>
+      <div class="panel" id="panel-budget"></div>
+      <div class="panel" id="panel-todo"></div>
+    </div>
+  </aside>
+
+  <div class="map-controls">
+    <button class="ctrl-btn" id="btn-fit">显示全部景点</button>
+    <button class="ctrl-btn" id="btn-play">沿路线浏览</button>
+  </div>
+
+  <div class="legend">
+    <strong>图例</strong>
+    <div class="legend-row"><span class="legend-line"></span> 铁路（蓝·火车）</div>
+    <div class="legend-row"><span class="legend-line legend-line--bus"></span> 大巴（橙·巴士）</div>
+    <div class="legend-row">悬停标记 · 看景点与公交</div>
+    <div class="legend-row">每日详情 · 只显示当天点</div>
+    <div class="legend-row">总览已自动错开重合点</div>
+  </div>
+
+  <button class="mobile-toggle" id="mobileToggle">查看行程</button>
+
+  <script>
+    const DAY_COLORS = {
+      1: "#c45c3e",
+      2: "#2f6f7e",
+      3: "#b08a3c",
+      4: "#5a7d4e",
+      5: "#7a5c8a",
+      6: "#3d6b9a",
+      7: "#8a5a4a",
+      8: "#4f7d6a",
+      9: "#6b5b95",
+      10: "#4a6a8a"
+    };
+
+    /** 花费估算：交通按 2 人；酒店按双人一间；单位日元；供参考 */
+    const budgetItems = [
+      { day: 1, type: "transit", name: "成田 → CVS 湾酒店", detail: "按 15:55 抵达+2h≈17:55 出发；京成/JR 至市川盐浜 · 参考 ¥3000/人", unit: 3000, people: 2 },
+      { day: 1, type: "hotel", name: "CVS・湾酒店本馆・湾塔", detail: "住 1/1 晚 · 市川盐浜站步行约 1 分 · 报价 308 人民币", unit: 308, nights: 1, currency: "CNY" },
+      { day: 2, type: "transit", name: "市川盐浜/舞浜 → 东京市区", detail: "Day2 晚：回 CVS 湾酒店取行李后进市区 · 参考 ¥600/人", unit: 600, people: 2 },
+      { day: 2, type: "hotel", name: "东京市区酒店（待定）", detail: "住 1/2 晚 · 店名与价格待定", unit: 0, nights: 1, currency: "CNY", pending: true },
+      { day: 3, type: "hotel", name: "东京市区酒店（待定）", detail: "住 1/3 晚 · 续住同店 · 价格待定", unit: 0, nights: 1, currency: "CNY", pending: true },
+      { day: 4, type: "transit", name: "东京 → 镰仓东诚可可尼", detail: "下午出发 · JR 横须贺线至镰仓 · 参考 ¥1000/人", unit: 1000, people: 2 },
+      { day: 4, type: "hotel", name: "镰仓东诚可可尼酒店", detail: "住 1/4 晚 · 报价 953 人民币 · 镰仓站西口步行约 4 分", unit: 953, nights: 1, currency: "CNY" },
+      { day: 5, type: "transit", name: "镰仓 → 强罗雪月花", detail: "JR→小田原→箱根登山铁道至强罗 · 约 ¥1500/人", unit: 1500, people: 2 },
+      { day: 5, type: "hotel", name: "强罗温泉 季之汤雪月花", detail: "住 1/5 晚 · 强罗站步行约 1 分 · 报价 2300 人民币", unit: 2300, nights: 1, currency: "CNY" },
+      { day: 6, type: "transit", name: "箱根周游 + 自由乘车券", detail: "箱根 2 日券约 ¥6000/人（覆盖 Day5–6 区内）", unit: 6000, people: 2 },
+      { day: 6, type: "hotel", name: "强罗温泉 季之汤雪月花", detail: "住 1/6 晚 · 续住同店 · 报价 2300 人民币", unit: 2300, nights: 1, currency: "CNY" },
+      { day: 7, type: "transit", name: "雪月花 → 富之湖酒店", detail: "经御殿场 G-liner → 河口湖 · 约 ¥3730/人", unit: 3730, people: 2 },
+      { day: 7, type: "hotel", name: "富之湖酒店", detail: "住 1/7 晚 · 河口湖北岸浅川 · 报价 800 人民币", unit: 800, nights: 1, currency: "CNY" },
+      { day: 8, type: "transit", name: "河口湖周遊パス", detail: "天上山缆车往返 + 天晴号 1 次 + 周游巴士 2 日 · ¥3300/人（约省 ¥700）", unit: 3300, people: 2 },
+      { day: 8, type: "transit", name: "下午租自行车环湖", detail: "半日环河口湖参考 · 约 ¥2000/人", unit: 2000, people: 2 },
+      { day: 8, type: "hotel", name: "富之湖酒店", detail: "住 1/8 晚 · 续住同店 · 报价 800 人民币", unit: 800, nights: 1, currency: "CNY" },
+      { day: 9, type: "transit", name: "富之湖酒店 → 东京", detail: "高速巴士至新宿再转大江户线 · 约 ¥2750/人", unit: 2750, people: 2 },
+      { day: 9, type: "hotel", name: "芝公园附近小酒店", detail: "住 1/9 晚 · 回东京缓冲 · 报价 1000 人民币", unit: 1000, nights: 1, currency: "CNY" },
+      { day: 10, type: "transit", name: "反程 东京 → 成田 T2", detail: "京成 / N’EX / 京成 Skyliner；HB321 15:10 起飞", unit: 1600, people: 2 }
+    ];
+
+    // 参考汇率：1 人民币 ≈ 22 日元（约 100 日元 ≈ 4.55 人民币），仅供对照
+    const CNY_TO_JPY = 22;
+
+    function moneyOf(item) {
+      if (item.type === "hotel") return item.unit * (item.nights || 1);
+      return item.unit * (item.people || 1);
+    }
+
+    function yenOf(item) {
+      if (item.pending) return 0;
+      const n = moneyOf(item);
+      return item.currency === "CNY" ? n * CNY_TO_JPY : n;
+    }
+
+    function jpyToCny(yen) {
+      return yen / CNY_TO_JPY;
+    }
+
+    function formatYen(n) {
+      return "¥" + Math.round(n).toLocaleString("ja-JP");
+    }
+
+    function formatCny(n) {
+      return "CN¥" + Math.round(n).toLocaleString("zh-CN");
+    }
+
+    function formatMoney(item) {
+      if (item.pending || item.unit === 0) {
+        return '<span style="color:var(--ink-soft)">待确认</span><br /><span style="font-size:11px;color:var(--ink-soft)">未计入合计</span>';
+      }
+      const n = moneyOf(item);
+      if (item.currency === "CNY") {
+        return `${formatCny(n)}<br /><span style="font-size:11px;color:var(--ink-soft)">≈ ${formatYen(n * CNY_TO_JPY)}</span>`;
+      }
+      return `${formatYen(n)}<br /><span style="font-size:11px;color:var(--ink-soft)">≈ ${formatCny(jpyToCny(n))}</span>`;
+    }
+
+    function formatMoneyInline(item) {
+      if (item.pending || item.unit === 0) return "待确认";
+      const n = moneyOf(item);
+      if (item.currency === "CNY") {
+        return `${formatCny(n)}（≈${formatYen(n * CNY_TO_JPY)}）`;
+      }
+      return `${formatYen(n)}（≈${formatCny(jpyToCny(n))}）`;
+    }
+
+    function buildGoogleMapsDirUrl(g) {
+      const origin = `${g.originLat},${g.originLng}`;
+      const destination = `${g.destLat},${g.destLng}`;
+      const params = new URLSearchParams({
+        api: "1",
+        origin,
+        destination,
+        travelmode: "transit",
+        hl: "zh-CN"
+      });
+      if (g.departureTime) params.set("departure_time", String(g.departureTime));
+      return `https://www.google.com/maps/dir/?${params.toString()}`;
+    }
+
+    function openGmapsInTab(g) {
+      if (!g) return;
+      window.open(buildGoogleMapsDirUrl(g), "_blank", "noopener,noreferrer");
+    }
+
+    /**
+     * Day1 市川盐浜 CVS → Day2 迪士尼后进东京（酒店待定）→ Day3 东京 → Day4 下午镰仓 → …
+     * 适配 2027/1/1–1/10 + 成田机票
+     */
+    const itinerary = [
+      {
+        day: 1,
+        date: "1月1日（周五）",
+        title: "成田抵达 · CVS 湾酒店入住",
+        area: "成田 → 市川盐浜",
+        stay: "住 CVS・湾酒店本馆・湾塔（308 人民币/晚）",
+        transit: "UO870 15:55 抵达；按「到达+2小时」约 17:55 从机场出发。京成/JR 至京叶线「市川盐浜」站，步行约 1 分到酒店。",
+        note: "时间基准：飞机到达 15:55 + 2 小时出关/取行李 ≈ 17:55 再动身。每日详情 Day1：地图上会浮现立体酒店，连线中点显示交通耗时。",
+        gmaps: {
+          title: "成田 T2 → CVS 湾酒店",
+          origin: "成田国際空港 第2旅客ターミナル",
+          destination: "CVS・BAY HOTEL 本館・ベイタワー",
+          originLat: 35.772877,
+          originLng: 140.3880642,
+          destLat: 35.66683,
+          destLng: 139.92399,
+          departureTime: 1798793700,
+          departureLabel: "2027-01-01 17:55 JST（抵达+2小时）"
+        },
+        pois: [
+          {
+            id: "narita-arrival",
+            name: "成田国际机场",
+            nameJa: "成田国際空港",
+            desc: "UO870 15:55 抵达 T2。预留 2 小时出关取行李，约 17:55 再去车站。",
+            transit: "出发锚点 ≈ 17:55｜京成/JR 至市川盐浜 · 参考约 ¥3000/人",
+            lat: 35.7715,
+            lng: 140.3865
+          },
+          {
+            id: "disney-hotel",
+            name: "CVS・湾酒店本馆・湾塔",
+            nameJa: "CVS・BAY HOTEL 本館・ベイタワー",
+            desc: "住 1/1 晚 · 报价 308 人民币。次日早去迪士尼，傍晚回店取行李后进东京市区。",
+            transit: "JR 京叶线「市川盐浜」站步行约 1 分；至舞浜约 2 站 / 6 分",
+            lat: 35.66683,
+            lng: 139.92399
+          }
+        ]
+      },
+      {
+        day: 2,
+        date: "1月2日",
+        title: "迪士尼 · 晚间进东京",
+        area: "迪士尼 → CVS 取行李 → 东京市区",
+        stay: "住东京市区酒店（待定）",
+        transit: "早：CVS → JR 京叶线至舞浜 → 乐园。晚：回 CVS 取行李 → JR 进东京市区入住（酒店待定）。",
+        note: "门票另计。建议闭园前留足回市川盐浜取行李的时间。每日详情 Day2：地图上有城堡浮标与两段连线耗时。",
+        gmaps: {
+          title: "CVS 湾酒店 → 东京市区",
+          origin: "CVS・BAY HOTEL 本館・ベイタワー",
+          destination: "東京駅",
+          originLat: 35.66683,
+          originLng: 139.92399,
+          destLat: 35.6812,
+          destLng: 139.7671,
+          departureTime: 1798884000,
+          departureLabel: "2027-01-02 19:00 JST（参考）"
+        },
+        pois: [
+          {
+            id: "disney-land",
+            name: "东京迪士尼乐园",
+            nameJa: "東京ディズニーランド",
+            desc: "上午入园；与海洋二选一。傍晚离园回 CVS 取行李。",
+            transit: "CVS → JR 京叶线舞浜（约 2 站 / 6 分）· 开园尽量早到",
+            lat: 35.6329,
+            lng: 139.8804
+          },
+          {
+            id: "beaufort-luggage",
+            name: "CVS 湾酒店（取行李）",
+            nameJa: "CVS・BAY HOTEL",
+            desc: "Day1 酒店退房/取行李节点；拿好行李再进东京。",
+            transit: "乐园 → 舞浜 → 市川盐浜 · 站前步行约 1 分",
+            lat: 35.66683,
+            lng: 139.92399
+          },
+          {
+            id: "tokyo-city-hotel",
+            name: "东京市区酒店（待定）",
+            nameJa: "都内ホテル（未定）",
+            desc: "住 1/2 晚 · 店名与价格待定。地图暂用东京站一带作参考落点。",
+            transit: "JR 京叶线进市区 · 视最终酒店改目的地",
+            lat: 35.6812,
+            lng: 139.7671
+          }
+        ]
+      },
+      {
+        day: 3,
+        date: "1月3日（周日）",
+        title: "东京市区全日",
+        area: "东京市区",
+        stay: "继续住东京市区酒店（待定）",
+        transit: "以市区酒店为基地，地铁/JR 自由移动；银座、浅草、东京塔等二选一即可。",
+        note: "续住 Day2 同店（待定）。次日下午赴镰仓，别排太满。",
+        pois: [
+          {
+            id: "tokyo-city-hotel-d3",
+            name: "东京市区酒店（续住·待定）",
+            nameJa: "都内ホテル（未定）",
+            desc: "住 1/3 晚 · 与 Day2 同店。定点后可改精确坐标。",
+            transit: "视酒店位置",
+            lat: 35.6812,
+            lng: 139.7671
+          },
+          {
+            id: "tokyo-tower",
+            name: "东京塔 / 芝公园",
+            nameJa: "東京タワー・芝公園",
+            desc: "可选景点；也可改银座购物或浅草。",
+            transit: "大江户线 / 日比谷线等",
+            lat: 35.6586,
+            lng: 139.7454
+          },
+          {
+            id: "ginza-or-asakusa",
+            name: "银座 / 浅草（二选一）",
+            nameJa: "銀座・浅草",
+            desc: "自由安排；为次日下午镰仓留体力。",
+            transit: "地铁银座线 / 浅草线",
+            lat: 35.7148,
+            lng: 139.7967
+          }
+        ]
+      },
+      {
+        day: 4,
+        date: "1月4日",
+        title: "东京上午 · 下午赴镰仓",
+        area: "东京市区 → 镰仓",
+        stay: "住镰仓东诚可可尼酒店（953 人民币/晚）",
+        transit: "市区酒店退房后上午可再逛一点；下午约 14:00 前 JR 横须贺线至镰仓站，西口步行约 4 分入住。",
+        note: "下午直达镰仓站。行李先放东诚可可尼，再出逛镰仓高校前等近点。每日详情 Day4：地图上有酒店浮标与连线耗时。",
+        gmaps: {
+          title: "东京 → 镰仓东诚可可尼",
+          origin: "東京駅",
+          destination: "トーセイホテルココネ鎌倉",
+          originLat: 35.6812,
+          originLng: 139.7671,
+          destLat: 35.31664,
+          destLng: 139.54891,
+          departureTime: 1799038800,
+          departureLabel: "2027-01-04 14:00 JST"
+        },
+        pois: [
+          {
+            id: "day4-depart",
+            name: "东京市区出发",
+            nameJa: "都内ホテル",
+            desc: "上午自由活动后退房，下午前往镰仓。",
+            transit: "JR 横须贺线「镰仓」",
+            lat: 35.6812,
+            lng: 139.7671
+          },
+          {
+            id: "kamakura-cocone",
+            name: "镰仓东诚可可尼酒店",
+            nameJa: "トーセイホテル ココネ鎌倉",
+            desc: "住 1/4 晚 · 报价 953 人民币。JR/江之电镰仓站西口步行约 4 分。",
+            transit: "镰仓站西口 · 御成通步行约 4 分",
+            lat: 35.31664,
+            lng: 139.54891
+          },
+          {
+            id: "kamakura-koukoumae",
+            name: "镰仓高校前站",
+            nameJa: "鎌倉高校前駅",
+            desc: "放好行李后傍晚短逛江之电海景站即可，别排太满。",
+            transit: "江之电本线「镰仓高校前」",
+            lat: 35.3068,
+            lng: 139.4910
+          }
+        ]
+      },
+      {
+        day: 5,
+        date: "1月5日",
+        title: "镰仓 → 强罗雪月花入住",
+        area: "镰仓 → 箱根强罗",
+        stay: "住强罗温泉 季之汤雪月花（2300 人民币/晚）",
+        transit: "约 09:30 出发。镰仓 JR → 小田原 → 箱根登山铁道至「强罗」；酒店在强罗站步行约 1 分。参考约 ¥1500/人。",
+        note: "当晚酒店：季の湯 雪月花 · 2300 人民币。全室露天温泉；次日续住同店。每日详情 Day5：温泉浮标 + 连线耗时。",
+        gmaps: {
+          title: "镰仓 → 季之汤雪月花",
+          origin: "トーセイホテルココネ鎌倉",
+          destination: "箱根強羅温泉 季の湯 雪月花",
+          originLat: 35.31664,
+          originLng: 139.54891,
+          destLat: 35.24942,
+          destLng: 139.04814,
+          departureTime: 1799109000,
+          departureLabel: "2027-01-05 09:30 JST"
+        },
+        pois: [
+          {
+            id: "day5-depart",
+            name: "镰仓出发",
+            nameJa: "ココネ鎌倉",
+            desc: "约 09:30 从东诚可可尼退房，前往箱根强罗雪月花。",
+            transit: "JR → 小田原 → 箱根登山铁道「强罗」",
+            lat: 35.31664,
+            lng: 139.54891
+          },
+          {
+            id: "setsugetsuka",
+            name: "强罗温泉 季之汤雪月花",
+            nameJa: "箱根強羅温泉 季の湯 雪月花",
+            desc: "住 1/5 晚 · 报价 2300 人民币。全室露天温泉，强罗站步行约 1 分。次日续住。",
+            transit: "箱根登山铁道「强罗」站步行约 1 分",
+            lat: 35.24942,
+            lng: 139.04814
+          }
+        ]
+      },
+      {
+        day: 6,
+        date: "1月6日",
+        title: "续住雪月花 · 箱根周游",
+        area: "强罗 · 箱根",
+        stay: "续住强罗温泉 季之汤雪月花（2300 人民币/晚）",
+        transit: "以雪月花 / 强罗为基地。建议箱根自由乘车券：雕刻之森、大涌谷、芦之湖游船等。晚间回宿泡温泉。",
+        note: "当晚续住雪月花 · 2300 人民币。次日约 09:30 出发前往河口湖富之湖酒店。每日详情 Day6：温泉浮标动画。",
+        gmaps: {
+          title: "雪月花 → 大涌谷",
+          origin: "箱根強羅温泉 季の湯 雪月花",
+          destination: "大涌谷",
+          originLat: 35.24942,
+          originLng: 139.04814,
+          destLat: 35.2443,
+          destLng: 139.0195,
+          departureTime: 1799195400,
+          departureLabel: "2027-01-06 09:30 JST"
+        },
+        pois: [
+          {
+            id: "setsugetsuka-stay",
+            name: "季之汤雪月花（续住）",
+            nameJa: "季の湯 雪月花",
+            desc: "住 1/6 晚 · 续住同店 · 报价 2300 人民币。晚间回宿泡温泉。",
+            transit: "强罗站步行约 1 分 · 周游基地",
+            lat: 35.24942,
+            lng: 139.04814
+          },
+          {
+            id: "hakone-open-air",
+            name: "雕刻之森美术馆",
+            nameJa: "彫刻の森美術館",
+            desc: "户外雕塑 + 山林，箱根经典艺术点。",
+            transit: "箱根登山铁道「彫刻の森」站步行即到",
+            lat: 35.2472,
+            lng: 139.0518
+          },
+          {
+            id: "owakudani",
+            name: "大涌谷",
+            nameJa: "大涌谷",
+            desc: "火山谷与黑玉子，箱根代表性景观。",
+            transit: "箱根绳索铁路「大涌谷」站",
+            lat: 35.2443,
+            lng: 139.0195
+          },
+          {
+            id: "togendai",
+            name: "桃源台港",
+            nameJa: "桃源台",
+            desc: "芦之湖游船码头之一，接绳索铁路与海盗船。",
+            transit: "绳索铁路终点「桃源台」",
+            lat: 35.2084,
+            lng: 139.0265
+          },
+          {
+            id: "motohakone",
+            name: "元箱根港",
+            nameJa: "元箱根港",
+            desc: "游船另一侧码头；归程巴士/登山铁道回强罗酒店。",
+            transit: "芦之湖游船；归程回强罗",
+            lat: 35.1967,
+            lng: 139.0256
+          }
+        ]
+      },
+      {
+        day: 7,
+        date: "1月7日",
+        title: "箱根 → 河口湖入住",
+        area: "强罗 → 河口湖浅川",
+        stay: "住富之湖酒店（800 人民币/晚）",
+        transit: "约 09:30 从雪月花出发。强罗 → 御殿场方向转 G-liner → 河口湖；约 2.5–3.5 小时 / ¥3730/人。再短驳至浅川富之湖酒店。",
+        note: "当晚酒店：富ノ湖ホテル · 800 人民币。住河口湖两晚（1/7–1/8）；1/9 回东京。每日详情 Day7：温泉浮标 + 富士山。",
+        gmaps: {
+          title: "雪月花 → 富之湖酒店",
+          origin: "箱根強羅温泉 季の湯 雪月花",
+          destination: "富ノ湖ホテル",
+          originLat: 35.24942,
+          originLng: 139.04814,
+          destLat: 35.51319,
+          destLng: 138.77086,
+          departureTime: 1799281800,
+          departureLabel: "2027-01-07 09:30 JST"
+        },
+        pois: [
+          {
+            id: "day7-depart",
+            name: "雪月花出发",
+            nameJa: "季の湯 雪月花",
+            desc: "离开箱根强罗，经御殿场巴士前往河口湖富之湖酒店。",
+            transit: "巴士 → 御殿场 G-liner → 河口湖观光巴士",
+            lat: 35.24942,
+            lng: 139.04814
+          },
+          {
+            id: "tominoko",
+            name: "富之湖酒店",
+            nameJa: "富ノ湖ホテル",
+            desc: "住 1/7 晚 · 报价 800 人民币。河口湖北岸浅川，可眺富士与湖景。次日续住。",
+            transit: "河口湖站转观光巴士 / 短驳至浅川 55",
+            lat: 35.51319,
+            lng: 138.77086
+          },
+          {
+            id: "mt-fuji",
+            name: "富士山",
+            nameJa: "富士山",
+            desc: "从湖北岸酒店方向南望的标志性山体；晴天清晨最佳。",
+            transit: "眺望点 · 非当日登顶",
+            lat: 35.3606,
+            lng: 138.7274
+          }
+        ]
+      },
+      {
+        day: 8,
+        date: "1月8日",
+        title: "河口湖全日 · 天上山 + 环湖骑行",
+        area: "天上山公园 · 天晴号 · 环湖",
+        stay: "续住富之湖酒店（800 人民币/晚）",
+        transit: "上午：富之湖 → 天上山公园坐富士山全景缆车登顶；下山对面即天晴号游览船。建议买「河口湖周遊パス」：缆车往返 + 天晴号 1 次 + 周游巴士 2 日 · ¥3300/人（分开买约省 ¥700）。下午：租自行车环河口湖。",
+        note: "清晨酒店看富士；上午缆车+游船；下午骑行环湖。次日回东京，今晚收拾行李。每日详情 Day8：富士山浮标 + 火车/步行动线。",
+        gmaps: {
+          title: "富之湖 → 天上山缆车",
+          origin: "富ノ湖ホテル",
+          destination: "〜河口湖〜富士山パノラマロープウェイ",
+          originLat: 35.51319,
+          originLng: 138.77086,
+          destLat: 35.50397,
+          destLng: 138.77206,
+          departureTime: 1799367600,
+          departureLabel: "2027-01-08 09:00 JST"
+        },
+        pois: [
+          {
+            id: "tominoko-stay",
+            name: "富之湖酒店（续住）",
+            nameJa: "富ノ湖ホテル",
+            desc: "住 1/8 晚 · 续住同店 · 报价 800 人民币。早起看富士，再去天上山。",
+            transit: "酒店 → 缆车站步行 / 短驳约 15–25 分",
+            lat: 35.51319,
+            lng: 138.77086
+          },
+          {
+            id: "tenjo-ropeway",
+            name: "天上山公园 · 缆车山麓",
+            nameJa: "富士山パノラマロープウェイ 河口湖畔駅",
+            desc: "上午坐缆车约 3 分到天上山山顶（标高约 1075m），360° 看富士与河口湖。",
+            transit: "周遊パス含往返；山麓站浅川 1163-1",
+            lat: 35.50397,
+            lng: 138.77206
+          },
+          {
+            id: "tenjo-summit",
+            name: "天上山山顶 · 富士见台",
+            nameJa: "天上山 富士見台駅",
+            desc: "山顶展望；晴天可远望南阿尔卑斯。玩够后原路缆车下山。",
+            transit: "缆车约 3 分上下",
+            lat: 35.50361,
+            lng: 138.77658
+          },
+          {
+            id: "appare-boat",
+            name: "天晴号游览船",
+            nameJa: "河口湖遊覧船「天晴」",
+            desc: "下山后国道对面即码头；绕湖约 20 分。周遊パス含 1 次（或可选大石公园线）。",
+            transit: "缆车站步行过马路即到 · 船津 4034",
+            lat: 35.50398,
+            lng: 138.77023
+          },
+          {
+            id: "bike-kawaguchiko",
+            name: "下午环湖骑行",
+            nameJa: "河口湖レンタサイクル",
+            desc: "下午租自行车环河口湖；节奏放慢，湖畔多处可停拍富士。",
+            transit: "湖畔租车站（酒店 / 站前一带）· 半日参考",
+            lat: 35.5085,
+            lng: 138.7665
+          },
+          {
+            id: "mt-fuji-day8",
+            name: "富士山",
+            nameJa: "富士山",
+            desc: "从天上山顶与环湖骑行沿线眺望；非登顶。",
+            transit: "展望点眺望",
+            lat: 35.3606,
+            lng: 138.7274
+          }
+        ]
+      },
+      {
+        day: 9,
+        date: "1月9日",
+        title: "河口湖 → 回东京",
+        area: "河口湖 → 芝公园",
+        stay: "住芝公园附近小酒店（1000 人民币/晚）",
+        transit: "约 09:30 从富之湖酒店出发：观光巴士 → 新宿高速巴士 → 大江户线赤羽桥；约 2h50 / ¥2750/人。",
+        note: "回东京缓冲夜，方便次日去成田。酒店报价约 1000 人民币（店名可再定）。",
+        gmaps: {
+          title: "富之湖酒店 → 芝公园",
+          origin: "富ノ湖ホテル",
+          destination: "赤羽橋駅",
+          originLat: 35.51319,
+          originLng: 138.77086,
+          destLat: 35.6545,
+          destLng: 139.7495,
+          departureTime: 1799454600,
+          departureLabel: "2027-01-09 09:30 JST"
+        },
+        pois: [
+          {
+            id: "day9-depart",
+            name: "富之湖酒店出发",
+            nameJa: "富ノ湖ホテル",
+            desc: "离开河口湖，高速巴士回东京。",
+            transit: "观光巴士 → 新宿方向高速巴士 → 大江户线",
+            lat: 35.51319,
+            lng: 138.77086
+          },
+          {
+            id: "tokyo-return-hotel",
+            name: "芝公园附近小酒店",
+            nameJa: "芝公園エリアホテル",
+            desc: "住 1/9 晚 · 回东京缓冲 · 报价约 1000 人民币。",
+            transit: "都营大江户线「赤羽橋」站步行",
+            lat: 35.6545,
+            lng: 139.7495
+          }
+        ]
+      },
+      {
+        day: 10,
+        date: "1月10日（周日）",
+        title: "反程 · 成田返港",
+        area: "东京 → 成田 T2 → 香港",
+        stay: "无住宿（返程日）",
+        transit: "芝公园附近退房 → 京成 / N’EX / Skyliner 至成田 T2。HB321 15:10 起飞，建议 11:30 前到机场。",
+        note: "从东京出发比河口湖轻松许多。回程 HB321：成田 T2 15:10 → 香港约 19:50。",
+        gmaps: {
+          title: "芝公园 → 成田 T2",
+          origin: "赤羽橋駅",
+          destination: "成田国際空港 第2旅客ターミナル",
+          originLat: 35.6545,
+          originLng: 139.7495,
+          destLat: 35.772877,
+          destLng: 140.3880642,
+          departureTime: 1799541000,
+          departureLabel: "2027-01-10 09:30 JST（建议 11:30 前到机场）"
+        },
+        pois: [
+          {
+            id: "day10-depart",
+            name: "芝公园出发",
+            nameJa: "芝公園エリア",
+            desc: "从小酒店退房后前往成田机场。",
+            transit: "大江户线/JR → 转京成或 N’EX 至成田 T2",
+            lat: 35.6545,
+            lng: 139.7495
+          },
+          {
+            id: "narita-departure",
+            name: "成田国际机场 T2",
+            nameJa: "成田国際空港 T2",
+            desc: "回程 HB321 · 15:10 起飞，19:50 抵香港。",
+            transit: "京成 / JR 成田特急到机场第 2 航站楼",
+            lat: 35.7768,
+            lng: 140.4048
+          }
+        ]
+      }
+    ];
+
+    const flatPois = [];
+    itinerary.forEach((day) => {
+      day.pois.forEach((poi, idx) => {
+        flatPois.push({
+          ...poi,
+          day: day.day,
+          date: day.date,
+          dayTitle: day.title,
+          area: day.area,
+          orderInDay: idx + 1
+        });
+      });
+    });
+
+    function kmDistance(a, b) {
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(b.lat - a.lat);
+      const dLng = toRad(b.lng - a.lng);
+      const lat1 = toRad(a.lat);
+      const lat2 = toRad(b.lat);
+      const h =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+      return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+    }
+
+    function spreadDisplayPositions(pois, minKm) {
+      const pts = pois.map((p, i) => ({
+        id: p.id,
+        i,
+        dLat: p.lat,
+        dLng: p.lng
+      }));
+
+      const arrive = pts.find((p) => p.id === "narita-arrival");
+      const depart = pts.find((p) => p.id === "narita-departure");
+      if (arrive && depart) {
+        arrive.dLat = 35.74;
+        arrive.dLng = 140.28;
+        depart.dLat = 35.82;
+        depart.dLng = 140.48;
+      }
+
+      for (let iter = 0; iter < 120; iter++) {
+        let moved = false;
+        for (let i = 0; i < pts.length; i++) {
+          for (let j = i + 1; j < pts.length; j++) {
+            const a = pts[i];
+            const b = pts[j];
+            let d = kmDistance(
+              { lat: a.dLat, lng: a.dLng },
+              { lat: b.dLat, lng: b.dLng }
+            );
+
+            if (d < 0.3) {
+              const ang = (a.i / pts.length) * Math.PI * 2 + j;
+              a.dLat += Math.cos(ang) * 0.05;
+              a.dLng += Math.sin(ang) * 0.05;
+              b.dLat -= Math.cos(ang) * 0.05;
+              b.dLng -= Math.sin(ang) * 0.05;
+              d = kmDistance(
+                { lat: a.dLat, lng: a.dLng },
+                { lat: b.dLat, lng: b.dLng }
+              );
+              moved = true;
+            }
+
+            if (d < minKm) {
+              const latScale = Math.cos((((a.dLat + b.dLat) / 2) * Math.PI) / 180);
+              const pushKm = (minKm - d) / 2 + 0.35;
+              let bearing = Math.atan2(
+                (b.dLng - a.dLng) * latScale,
+                b.dLat - a.dLat
+              );
+              if (!Number.isFinite(bearing)) {
+                bearing = ((a.i + 1) / pts.length) * Math.PI * 2;
+              }
+              const dLat = (Math.cos(bearing) * pushKm) / 111;
+              const dLng = (Math.sin(bearing) * pushKm) / (111 * Math.max(latScale, 0.2));
+              a.dLat -= dLat;
+              a.dLng -= dLng;
+              b.dLat += dLat;
+              b.dLng += dLng;
+              moved = true;
+            }
+          }
+        }
+        if (!moved) break;
+      }
+
+      const byId = Object.fromEntries(pts.map((p) => [p.id, p]));
+      pois.forEach((p) => {
+        p.displayLat = byId[p.id].dLat;
+        p.displayLng = byId[p.id].dLng;
+      });
+    }
+
+    spreadDisplayPositions(flatPois, 12);
+
+    const map = L.map("map", {
+      zoomControl: false,
+      attributionControl: true
+    }).setView([35.2, 139.2], 9);
+
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+      attribution: 'Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Source: Esri, OpenStreetMap',
+      maxZoom: 19
+    }).addTo(map);
+
+    const markersById = {};
+    const markerLayer = L.layerGroup().addTo(map);
+    const leaderLayer = L.layerGroup().addTo(map);
+    let routeLine = null;
+    let arrows = null;
+    let routeLayers = [];
+    let routeFlowRaf = null;
+    let routeFlowOffset = 0;
+    const ROUTE_BLUE = "#1d6feb";
+    const ROUTE_BUS = "#e67e22";
+    const ROUTE_WALK = "#8a94a6";
+    const ROUTE_ARROW_GAP = 56;
+    let usingSpread = true;
+    let visibleDay = null; // null = 全部；数字 = 只显示该日
+
+    /** Google 公交轨迹（按站序近似） */
+    const TRANSIT_PATHS = {
+      // Day1: 成田 → CVS 湾酒店（市川盐浜）
+      "narita-arrival|disney-hotel": [
+        [35.7715, 140.3865],
+        [35.7650, 140.3200],
+        [35.7400, 140.1500],
+        [35.7000, 139.9800],
+        [35.6800, 139.9400],
+        [35.66683, 139.92399]
+      ],
+      // Day2: 乐园 → CVS 取行李 → 东京
+      "disney-land|beaufort-luggage": [
+        [35.6329, 139.8804],
+        [35.6450, 139.8950],
+        [35.6550, 139.9100],
+        [35.66683, 139.92399]
+      ],
+      "beaufort-luggage|tokyo-city-hotel": [
+        [35.66683, 139.92399],
+        [35.6700, 139.8800],
+        [35.6750, 139.8200],
+        [35.6812, 139.7671]
+      ],
+      // Day4: 东京 → 镰仓东诚可可尼
+      "day4-depart|kamakura-cocone": [
+        [35.6812, 139.7671],
+        [35.6500, 139.7500],
+        [35.62847, 139.73872],
+        [35.606, 139.728],
+        [35.58, 139.715],
+        [35.55141, 139.6719],
+        [35.531, 139.697],
+        [35.496, 139.66],
+        [35.4658, 139.6223],
+        [35.444, 139.59],
+        [35.422, 139.56],
+        [35.40048, 139.53431],
+        [35.376, 139.53],
+        [35.3536, 139.5312],
+        [35.3400, 139.5400],
+        [35.31664, 139.54891]
+      ],
+      "kamakura-cocone|kamakura-koukoumae": [
+        [35.31664, 139.54891],
+        [35.3140, 139.5350],
+        [35.3110, 139.5200],
+        [35.3085, 139.5050],
+        [35.3068, 139.4910]
+      ],
+      // Day5: 镰仓 → 强罗雪月花
+      "day5-depart|setsugetsuka": [
+        [35.31664, 139.54891],
+        [35.3536, 139.5312],
+        [35.3510, 139.4900],
+        [35.3390, 139.4470],
+        [35.3330, 139.4100],
+        [35.3300, 139.3700],
+        [35.3260, 139.3300],
+        [35.3100, 139.2500],
+        [35.2800, 139.1750],
+        [35.2563, 139.1552],
+        [35.2480, 139.1200],
+        [35.2475, 139.0800],
+        [35.2486, 139.0486],
+        [35.24942, 139.04814]
+      ],
+      // Day6: 雪月花 → 雕刻之森 → 大涌谷 → 桃源台 → 元箱根
+      "setsugetsuka-stay|hakone-open-air": [
+        [35.24942, 139.04814],
+        [35.2472, 139.0518]
+      ],
+      "hakone-open-air|owakudani": [
+        [35.2472, 139.0518],
+        [35.2486, 139.0486],
+        [35.2460, 139.0350],
+        [35.2443, 139.0195]
+      ],
+      "owakudani|togendai": [
+        [35.2443, 139.0195],
+        [35.2300, 139.0220],
+        [35.2084, 139.0265]
+      ],
+      "togendai|motohakone": [
+        [35.2084, 139.0265],
+        [35.1967, 139.0256]
+      ],
+      // Day7: 雪月花 → 富之湖酒店
+      "day7-depart|tominoko": [
+        [35.24942, 139.04814],
+        [35.2500, 139.0200],
+        [35.2700, 138.9800],
+        [35.2900, 138.9500],
+        [35.3000, 138.9300],
+        [35.3400, 138.9000],
+        [35.3900, 138.8600],
+        [35.4400, 138.8200],
+        [35.4800, 138.7900],
+        [35.5000, 138.7750],
+        [35.51319, 138.77086]
+      ],
+      "tominoko|mt-fuji": [
+        [35.51319, 138.77086],
+        [35.4800, 138.7600],
+        [35.4200, 138.7450],
+        [35.3606, 138.7274]
+      ],
+      // Day8: 酒店 → 天上山缆车 → 山顶 → 天晴号 → 环湖骑行
+      "tominoko-stay|tenjo-ropeway": [
+        [35.51319, 138.77086],
+        [35.5100, 138.7715],
+        [35.50397, 138.77206]
+      ],
+      "tenjo-ropeway|tenjo-summit": [
+        [35.50397, 138.77206],
+        [35.50361, 138.77658]
+      ],
+      "tenjo-summit|appare-boat": [
+        [35.50361, 138.77658],
+        [35.50397, 138.77206],
+        [35.50398, 138.77023]
+      ],
+      "appare-boat|bike-kawaguchiko": [
+        [35.50398, 138.77023],
+        [35.5085, 138.7665]
+      ],
+      "bike-kawaguchiko|mt-fuji-day8": [
+        [35.5085, 138.7665],
+        [35.4800, 138.7500],
+        [35.4200, 138.7400],
+        [35.3606, 138.7274]
+      ],
+      // Day9: 富之湖 → 东京
+      "day9-depart|tokyo-return-hotel": [
+        [35.51319, 138.77086],
+        [35.5200, 138.8000],
+        [35.5400, 138.9000],
+        [35.5600, 139.0000],
+        [35.5800, 139.1500],
+        [35.6200, 139.3500],
+        [35.6800, 139.5500],
+        [35.6900, 139.7000],
+        [35.6800, 139.7300],
+        [35.6545, 139.7495]
+      ],
+      // Day10: 东京 → 成田
+      "day10-depart|narita-departure": [
+        [35.6545, 139.7495],
+        [35.6812, 139.7671],
+        [35.7000, 139.8200],
+        [35.7200, 139.9500],
+        [35.7400, 140.1000],
+        [35.7600, 140.2500],
+        [35.7720, 140.3700],
+        [35.7768, 140.4048]
+      ]
+    };
+
+
+
+    function transitPathBetween(fromId, toId) {
+      return TRANSIT_PATHS[`${fromId}|${toId}`] || TRANSIT_PATHS[`${toId}|${fromId}`]?.slice().reverse() || null;
+    }
+
+    function buildRouteLatLngs(pois) {
+      if (!pois.length) return [];
+      const latlngs = [];
+      for (let i = 0; i < pois.length; i++) {
+        if (i === 0) {
+          latlngs.push(poiMapLatLng(pois[0]));
+          continue;
+        }
+        const path = transitPathBetween(pois[i - 1].id, pois[i].id);
+        if (path && path.length >= 2) {
+          // 用真实公交轨迹替换直线；去掉与上一点重复的首点
+          latlngs.pop();
+          latlngs.push(...path);
+        } else {
+          latlngs.push(poiMapLatLng(pois[i]));
+        }
+      }
+      return latlngs;
+    }
+
+    function createPinIcon(day, label, active) {
+      const color = DAY_COLORS[day] || DAY_COLORS[1];
+      return L.divIcon({
+        className: "custom-marker",
+        html: `<div class="pin${active ? " is-active" : ""}" style="background:${color}"><span>${label}</span></div>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 34],
+        tooltipAnchor: [0, -36]
+      });
+    }
+
+    function poiMapLatLng(poi) {
+      return usingSpread ? [poi.displayLat, poi.displayLng] : [poi.lat, poi.lng];
+    }
+
+    function visiblePois() {
+      return visibleDay == null
+        ? flatPois
+        : flatPois.filter((p) => p.day === visibleDay);
+    }
+
+    function syncMarkerVisibility() {
+      flatPois.forEach((poi) => {
+        const m = markersById[poi.id];
+        if (!m) return;
+        const show = visibleDay == null || poi.day === visibleDay;
+        if (show) {
+          if (!markerLayer.hasLayer(m)) m.addTo(markerLayer);
+        } else if (markerLayer.hasLayer(m)) {
+          markerLayer.removeLayer(m);
+        }
+      });
+    }
+
+    function rebuildLeaders() {
+      leaderLayer.clearLayers();
+      if (!usingSpread) return;
+      visiblePois().forEach((poi) => {
+        if (kmDistance(poi, { lat: poi.displayLat, lng: poi.displayLng }) <= 2) return;
+        L.polyline(
+          [
+            [poi.lat, poi.lng],
+            [poi.displayLat, poi.displayLng]
+          ],
+          { color: "#6b7280", weight: 1, opacity: 0.4, dashArray: "3 5" }
+        ).addTo(leaderLayer);
+        L.circleMarker([poi.lat, poi.lng], {
+          radius: 3,
+          color: "#6b7280",
+          weight: 1,
+          fillColor: "#fff",
+          fillOpacity: 0.9
+        }).addTo(leaderLayer);
+      });
+    }
+
+    function stopRouteFlow() {
+      if (routeFlowRaf) {
+        cancelAnimationFrame(routeFlowRaf);
+        routeFlowRaf = null;
+      }
+    }
+
+    function modeColor(mode) {
+      if (mode === "bus") return ROUTE_BUS;
+      if (mode === "walk" || mode === "view") return ROUTE_WALK;
+      return ROUTE_BLUE;
+    }
+
+    function modeLineClass(mode) {
+      if (mode === "bus") return "route-flow-line route-flow-line--bus";
+      if (mode === "walk" || mode === "view") return "route-flow-line route-flow-line--walk";
+      return "route-flow-line route-flow-line--train";
+    }
+
+    const TRANSIT_MODES = {
+      "narita-arrival|disney-hotel": "train",
+      "disney-land|beaufort-luggage": "train",
+      "beaufort-luggage|tokyo-city-hotel": "train",
+      "day4-depart|kamakura-cocone": "train",
+      "kamakura-cocone|kamakura-koukoumae": "train",
+      "day5-depart|setsugetsuka": "train",
+      "setsugetsuka-stay|hakone-open-air": "train",
+      "hakone-open-air|owakudani": "train",
+      "owakudani|togendai": "train",
+      "togendai|motohakone": "bus",
+      "day7-depart|tominoko": "bus",
+      "tominoko|mt-fuji": "view",
+      "tominoko-stay|tenjo-ropeway": "walk",
+      "tenjo-ropeway|tenjo-summit": "train",
+      "tenjo-summit|appare-boat": "walk",
+      "appare-boat|bike-kawaguchiko": "walk",
+      "bike-kawaguchiko|mt-fuji-day8": "view",
+      "day9-depart|tokyo-return-hotel": "bus",
+      "day10-depart|narita-departure": "train"
+    };
+
+    function resolveTransitMode(fromId, toId) {
+      return (
+        TRANSIT_MODES[`${fromId}|${toId}`] ||
+        TRANSIT_MODES[`${toId}|${fromId}`] ||
+        "train"
+      );
+    }
+
+    function vehicleMarkerHtml(mode) {
+      const trainSvg = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="7" width="16" height="10" rx="2" fill="#fff"/><rect x="6" y="9" width="4" height="3" rx="0.6" fill="#1d6feb"/><rect x="11" y="9" width="4" height="3" rx="0.6" fill="#1d6feb"/><rect x="16" y="9" width="2.5" height="3" rx="0.5" fill="#1d6feb"/><circle cx="8" cy="18" r="1.6" fill="#fff"/><circle cx="16" cy="18" r="1.6" fill="#fff"/></svg>`;
+      const busSvg = `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6" width="18" height="11" rx="2.2" fill="#fff"/><rect x="5" y="8" width="4" height="3.2" rx="0.5" fill="#e67e22"/><rect x="10" y="8" width="4" height="3.2" rx="0.5" fill="#e67e22"/><rect x="15" y="8" width="4" height="3.2" rx="0.5" fill="#e67e22"/><circle cx="8" cy="18" r="1.7" fill="#fff"/><circle cx="16" cy="18" r="1.7" fill="#fff"/><rect x="3.5" y="14" width="17" height="1.4" fill="rgba(230,126,34,0.35)"/></svg>`;
+      const kind = mode === "bus" ? "bus" : "train";
+      return `<div class="route-vehicle__body route-vehicle__body--${kind}">${kind === "bus" ? busSvg : trainSvg}</div>`;
+    }
+
+    function routeArrowPatterns(offset, mode = "train") {
+      const color = modeColor(mode);
+      const patterns = [
+        {
+          offset,
+          repeat: ROUTE_ARROW_GAP,
+          symbol: L.Symbol.arrowHead({
+            pixelSize: 16,
+            headAngle: 55,
+            polygon: true,
+            pathOptions: {
+              fillOpacity: 1,
+              opacity: 1,
+              weight: 1.5,
+              color: "#ffffff",
+              fillColor: color
+            }
+          })
+        }
+      ];
+      if (mode === "train" || mode === "bus") {
+        patterns.push({
+          offset: (offset + ROUTE_ARROW_GAP * 0.45) % (ROUTE_ARROW_GAP * 2),
+          repeat: ROUTE_ARROW_GAP * 2.2,
+          symbol: L.Symbol.marker({
+            rotate: true,
+            markerOptions: {
+              icon: L.divIcon({
+                className: "route-vehicle",
+                html: vehicleMarkerHtml(mode),
+                iconSize: [26, 26],
+                iconAnchor: [13, 13]
+              })
+            }
+          })
+        });
+      }
+      return patterns;
+    }
+
+    function clearRouteLayers() {
+      stopRouteFlow();
+      routeLayers.forEach((layer) => {
+        if (layer.line) map.removeLayer(layer.line);
+        if (layer.arrows) map.removeLayer(layer.arrows);
+      });
+      routeLayers = [];
+      routeLine = null;
+      arrows = null;
+    }
+
+    function startRouteFlow() {
+      stopRouteFlow();
+      if (!routeLayers.length) return;
+      const tick = () => {
+        if (!routeLayers.length) {
+          routeFlowRaf = null;
+          return;
+        }
+        routeFlowOffset = (routeFlowOffset + 0.45) % ROUTE_ARROW_GAP;
+        routeLayers.forEach((layer) => {
+          if (layer.arrows) {
+            layer.arrows.setPatterns(routeArrowPatterns(routeFlowOffset, layer.mode));
+          }
+        });
+        routeFlowRaf = requestAnimationFrame(tick);
+      };
+      routeFlowRaf = requestAnimationFrame(tick);
+    }
+
+    function rebuildRoute() {
+      const pois = visiblePois();
+      clearRouteLayers();
+      if (pois.length < 2) return [];
+
+      const allLatLngs = [];
+      for (let i = 1; i < pois.length; i++) {
+        const from = pois[i - 1];
+        const to = pois[i];
+        let path = transitPathBetween(from.id, to.id);
+        if (!path || path.length < 2) {
+          path = [poiMapLatLng(from), poiMapLatLng(to)];
+        }
+        const mode = resolveTransitMode(from.id, to.id);
+        const color = modeColor(mode);
+        const weight = mode === "walk" || mode === "view" ? 3.5 : 5;
+        const dashArray = mode === "walk" || mode === "view" ? "6 10" : "16 12";
+        const line = L.polyline(path, {
+          color,
+          weight,
+          opacity: mode === "view" ? 0.45 : 0.92,
+          dashArray,
+          lineCap: "round",
+          lineJoin: "round",
+          className: modeLineClass(mode)
+        }).addTo(map);
+        const deco = L.polylineDecorator(line, {
+          patterns: routeArrowPatterns(0, mode)
+        }).addTo(map);
+        routeLayers.push({ line, arrows: deco, mode });
+        if (i === 1) allLatLngs.push(...path);
+        else allLatLngs.push(...path.slice(1));
+      }
+
+      routeLine = routeLayers[0]?.line || null;
+      arrows = routeLayers[0]?.arrows || null;
+      startRouteFlow();
+      return allLatLngs;
+    }
+
+    function applyMarkerMode(spread) {
+      usingSpread = spread;
+      flatPois.forEach((poi) => markersById[poi.id].setLatLng(poiMapLatLng(poi)));
+      rebuildRoute();
+      rebuildLeaders();
+    }
+
+
+    /** 每日详情立体浮标：目前已对齐 Day1 / Day2 / Day4 / Day5 / Day6 / Day7 / Day8 */
+    const DAY1_OVERLAY = {
+      hidePinIds: ["narita-arrival", "disney-hotel"],
+      badge: "Day1 · 立体浮标 · 连线耗时",
+      markers: [
+        { id: "narita-arrival", type: "airport", lat: 35.7715, lng: 140.3865, title: "成田 T2" },
+        { id: "disney-hotel", type: "hotel", lat: 35.66683, lng: 139.92399, title: "CVS 湾酒店", price: "308 元/晚" }
+      ],
+      legs: [
+        { fromId: "narita-arrival", toId: "disney-hotel", mode: "train", duration: "约 90–120 分", detail: "京成 / JR · ≈¥3000/人" }
+      ]
+    };
+
+    const DAY2_OVERLAY = {
+      hidePinIds: ["disney-land", "beaufort-luggage", "tokyo-city-hotel"],
+      badge: "Day2 · 迪士尼城堡 · 连线耗时",
+      markers: [
+        { id: "disney-land", type: "disney", lat: 35.6329, lng: 139.8804, title: "迪士尼乐园", price: "早入园" },
+        { id: "beaufort-luggage", type: "hotel", lat: 35.66683, lng: 139.92399, title: "CVS 取行李", price: "退房节点" },
+        { id: "tokyo-city-hotel", type: "hotel", lat: 35.6812, lng: 139.7671, title: "东京市区酒店", price: "待定" }
+      ],
+      legs: [
+        { fromId: "disney-land", toId: "beaufort-luggage", mode: "train", duration: "约 20–35 分", detail: "JR 京叶线回市川盐浜" },
+        { fromId: "beaufort-luggage", toId: "tokyo-city-hotel", mode: "train", duration: "约 40–60 分", detail: "进东京市区 · ≈¥600/人" }
+      ]
+    };
+
+    const DAY4_OVERLAY = {
+      hidePinIds: ["day4-depart", "kamakura-cocone", "kamakura-koukoumae"],
+      badge: "Day4 · 镰仓可可尼 · 连线耗时",
+      markers: [
+        { id: "day4-depart", type: "hotel", lat: 35.6812, lng: 139.7671, title: "东京出发", price: "退房赴镰仓" },
+        { id: "kamakura-cocone", type: "hotel", lat: 35.31664, lng: 139.54891, title: "东诚可可尼", price: "953 元/晚" },
+        { id: "kamakura-koukoumae", type: "spot", lat: 35.3068, lng: 139.4910, title: "镰仓高校前", price: "江之电海景" }
+      ],
+      legs: [
+        { fromId: "day4-depart", toId: "kamakura-cocone", mode: "train", duration: "约 60–90 分", detail: "JR 横须贺线 · ≈¥1000/人" },
+        { fromId: "kamakura-cocone", toId: "kamakura-koukoumae", mode: "train", duration: "约 20–30 分", detail: "江之电本线" }
+      ]
+    };
+
+    const DAY5_OVERLAY = {
+      hidePinIds: ["day5-depart", "setsugetsuka"],
+      badge: "Day5 · 温泉浮标 · 连线耗时",
+      markers: [
+        { id: "day5-depart", type: "hotel", lat: 35.31664, lng: 139.54891, title: "镰仓出发", price: "退房赴强罗" },
+        { id: "setsugetsuka", type: "onsen", lat: 35.24942, lng: 139.04814, title: "季之汤雪月花", price: "2300 元/晚" }
+      ],
+      legs: [
+        { fromId: "day5-depart", toId: "setsugetsuka", mode: "train", duration: "约 90–150 分", detail: "JR / 登山铁道 · ≈¥1500/人" }
+      ]
+    };
+
+    const DAY6_OVERLAY = {
+      hidePinIds: ["setsugetsuka-stay", "hakone-open-air", "owakudani", "togendai", "motohakone"],
+      badge: "Day6 · 温泉续住 · 箱根周游",
+      markers: [
+        { id: "setsugetsuka-stay", type: "onsen", lat: 35.24942, lng: 139.04814, title: "雪月花续住", price: "2300 元/晚" },
+        { id: "hakone-open-air", type: "spot", lat: 35.2472, lng: 139.0518, title: "雕刻之森", price: "艺术散步" },
+        { id: "owakudani", type: "spot", lat: 35.2443, lng: 139.0195, title: "大涌谷", price: "火山谷" },
+        { id: "togendai", type: "spot", lat: 35.2084, lng: 139.0265, title: "桃源台", price: "游船码头" }
+      ],
+      legs: [
+        { fromId: "setsugetsuka-stay", toId: "hakone-open-air", mode: "train", duration: "约 5–15 分", detail: "登山铁道 1 站" },
+        { fromId: "hakone-open-air", toId: "owakudani", mode: "train", duration: "约 25–40 分", detail: "绳索铁路" },
+        { fromId: "owakudani", toId: "togendai", mode: "train", duration: "约 15–25 分", detail: "绳索铁路下行" }
+      ]
+    };
+
+    const DAY7_OVERLAY = {
+      hidePinIds: ["day7-depart", "tominoko", "mt-fuji"],
+      badge: "Day7 · 富之湖 · 富士山",
+      markers: [
+        { id: "day7-depart", type: "onsen", lat: 35.24942, lng: 139.04814, title: "雪月花出发", price: "退房赴河口湖" },
+        { id: "tominoko", type: "onsen", lat: 35.51319, lng: 138.77086, title: "富之湖酒店", price: "800 元/晚" },
+        { id: "mt-fuji", type: "fuji", lat: 35.3606, lng: 138.7274, title: "富士山", price: "湖畔南望" }
+      ],
+      legs: [
+        { fromId: "day7-depart", toId: "tominoko", mode: "bus", duration: "约 2.5–3.5 时", detail: "G-liner 大巴 · ≈¥3730/人" },
+        { fromId: "tominoko", toId: "mt-fuji", mode: "view", duration: "眺望", detail: "晴天清晨最佳" }
+      ]
+    };
+
+    const DAY8_OVERLAY = {
+      hidePinIds: ["tominoko-stay", "tenjo-ropeway", "tenjo-summit", "appare-boat", "bike-kawaguchiko", "mt-fuji-day8"],
+      badge: "Day8 · 天上山 · 天晴号 · 骑行",
+      markers: [
+        { id: "tominoko-stay", type: "onsen", lat: 35.51319, lng: 138.77086, title: "富之湖续住", price: "800 元/晚" },
+        { id: "tenjo-ropeway", type: "spot", lat: 35.50397, lng: 138.77206, title: "天上山缆车", price: "上午登顶" },
+        { id: "tenjo-summit", type: "spot", lat: 35.50361, lng: 138.77658, title: "天上山顶", price: "缆车约 3 分" },
+        { id: "appare-boat", type: "spot", lat: 35.50398, lng: 138.77023, title: "天晴号", price: "下山对面" },
+        { id: "bike-kawaguchiko", type: "spot", lat: 35.5085, lng: 138.7665, title: "环湖骑行", price: "下午租车" },
+        { id: "mt-fuji-day8", type: "fuji", lat: 35.3606, lng: 138.7274, title: "富士山", price: "山顶/环湖眺望" }
+      ],
+      legs: [
+        { fromId: "tominoko-stay", toId: "tenjo-ropeway", mode: "walk", duration: "约 15–25 分", detail: "步行 / 短驳" },
+        { fromId: "tenjo-ropeway", toId: "tenjo-summit", mode: "train", duration: "约 3 分", detail: "全景缆车往返" },
+        { fromId: "tenjo-summit", toId: "appare-boat", mode: "walk", duration: "下山即到", detail: "国道对面码头" },
+        { fromId: "appare-boat", toId: "bike-kawaguchiko", mode: "walk", duration: "下午", detail: "租车环湖" },
+        { fromId: "bike-kawaguchiko", toId: "mt-fuji-day8", mode: "view", duration: "环湖眺望", detail: "骑行沿线拍富士" }
+      ]
+    };
+
+    const DAY_OVERLAYS = {
+      1: DAY1_OVERLAY,
+      2: DAY2_OVERLAY,
+      4: DAY4_OVERLAY,
+      5: DAY5_OVERLAY,
+      6: DAY6_OVERLAY,
+      7: DAY7_OVERLAY,
+      8: DAY8_OVERLAY
+    };
+
+    let dayDetailLayer = null;
+
+    function ensureDayDetailLayer() {
+      if (!dayDetailLayer) dayDetailLayer = L.layerGroup().addTo(map);
+      return dayDetailLayer;
+    }
+
+    function hotelBuildingIcon(hotel) {
+      const svg = `
+        <svg class="mini-house__svg" viewBox="0 0 72 68" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <ellipse cx="36" cy="62" rx="22" ry="4" fill="rgba(28,36,48,0.16)"/>
+          <path d="M36 30 L58 22 L58 48 L36 58 Z" fill="#c9a07a" stroke="#8a6848" stroke-width="0.8"/>
+          <path d="M14 22 L36 30 L36 58 L14 48 Z" fill="#f0e0cc" stroke="#a88868" stroke-width="0.8"/>
+          <path d="M22 40 L28 42.2 L28 55.2 L22 52.8 Z" fill="#6b412c"/>
+          <circle cx="26.4" cy="48" r="0.7" fill="#e6c86a"/>
+          <path d="M30 36 L34.5 37.6 L34.5 43.2 L30 41.5 Z" fill="#7eb8cc" stroke="#fff" stroke-width="0.6"/>
+          <path d="M32.25 36.8 L32.25 42.35 M30.2 39.5 L34.3 41" stroke="rgba(255,255,255,0.7)" stroke-width="0.45"/>
+          <path d="M14 22 L36 12 L36 30 L14 22 Z" fill="#c45c3e" stroke="#8a3420" stroke-width="0.8"/>
+          <path d="M36 12 L58 22 L36 30 Z" fill="#9a3f28" stroke="#6e2818" stroke-width="0.8"/>
+          <path d="M46 16 L50 14.5 L50 22 L46 24 Z" fill="#9a6a52" stroke="#6e4a3a" stroke-width="0.5"/>
+          <path d="M45 15.2 L51 13 L51 15 L45 17.2 Z" fill="#7a4e3c"/>
+        </svg>`;
+      const html = `<div class="mini-house" title="${hotel.title}">
+        ${svg}
+        <div class="mini-house__label"><strong>${hotel.title}</strong><span>${hotel.price || ""}</span></div>
+      </div>`;
+      return L.divIcon({
+        className: "custom-marker iso-wrap",
+        html,
+        iconSize: [100, 120],
+        iconAnchor: [50, 112]
+      });
+    }
+
+    function airportIcon(airport) {
+      const html = `<div class="iso-airport" title="${airport.title}">
+        <div class="iso-airport__glyph">✈</div>
+        <div class="iso-airport__label">${airport.title}</div>
+      </div>`;
+      return L.divIcon({
+        className: "custom-marker iso-wrap",
+        html,
+        iconSize: [72, 78],
+        iconAnchor: [36, 70]
+      });
+    }
+
+    function disneyIcon(place) {
+      const svg = `
+        <svg class="iso-disney__svg" viewBox="0 0 84 78" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <ellipse cx="42" cy="72" rx="24" ry="4" fill="rgba(28,36,48,0.16)"/>
+          <path d="M18 48 L66 48 L62 68 L22 68 Z" fill="#f4e4c8" stroke="#c4a078" stroke-width="0.8"/>
+          <path d="M28 48 L28 36 L36 36 L36 48 Z" fill="#efe0c4" stroke="#b89068" stroke-width="0.6"/>
+          <path d="M48 48 L48 34 L56 34 L56 48 Z" fill="#efe0c4" stroke="#b89068" stroke-width="0.6"/>
+          <path d="M38 48 L38 28 L46 28 L46 48 Z" fill="#f7ead2" stroke="#c4a078" stroke-width="0.7"/>
+          <path d="M24 36 L32 28 L40 36 Z" fill="#c45c3e"/>
+          <path d="M44 34 L52 24 L60 34 Z" fill="#c45c3e"/>
+          <path d="M34 28 L42 14 L50 28 Z" fill="#9a3f28"/>
+          <circle cx="42" cy="18" r="2.2" fill="#ffd27a"/>
+          <rect x="39.2" y="40" width="5.6" height="10" rx="1" fill="#6b412c"/>
+          <rect x="30" y="40" width="5" height="5" fill="#7eb8cc" stroke="#fff" stroke-width="0.5"/>
+          <rect x="49" y="40" width="5" height="5" fill="#7eb8cc" stroke="#fff" stroke-width="0.5"/>
+          <path d="M20 48 Q42 40 64 48" fill="none" stroke="#e8b4a0" stroke-width="1.2" opacity="0.7"/>
+        </svg>`;
+      const html = `<div class="iso-disney" title="${place.title}">
+        <i class="iso-disney__spark"></i><i class="iso-disney__spark"></i><i class="iso-disney__spark"></i>
+        ${svg}
+        <div class="iso-disney__label"><strong>${place.title}</strong><span>${place.price || ""}</span></div>
+      </div>`;
+      return L.divIcon({
+        className: "custom-marker iso-wrap",
+        html,
+        iconSize: [110, 128],
+        iconAnchor: [55, 120]
+      });
+    }
+
+    function spotIcon(place) {
+      const html = `<div class="iso-spot" title="${place.title}">
+        <div class="iso-spot__glyph">電</div>
+        <div class="iso-spot__label"><strong>${place.title}</strong><span>${place.price || ""}</span></div>
+      </div>`;
+      return L.divIcon({
+        className: "custom-marker iso-wrap",
+        html,
+        iconSize: [88, 96],
+        iconAnchor: [44, 90]
+      });
+    }
+
+    function onsenIcon(place) {
+      const svg = `
+        <svg class="iso-onsen__svg" viewBox="0 0 86 82" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <ellipse cx="43" cy="76" rx="26" ry="4" fill="rgba(28,36,48,0.16)"/>
+          <path d="M18 42 L68 42 L64 68 L22 68 Z" fill="#e8d4bc" stroke="#b89068" stroke-width="0.8"/>
+          <path d="M22 42 L43 28 L64 42 Z" fill="#c45c3e" stroke="#8a3420" stroke-width="0.8"/>
+          <path d="M43 28 L66 40 L43 42 Z" fill="#9a3f28" stroke="#6e2818" stroke-width="0.7"/>
+          <rect x="36" y="50" width="14" height="18" rx="1.5" fill="#6b412c"/>
+          <rect x="26" y="48" width="8" height="7" fill="#7eb8cc" stroke="#fff" stroke-width="0.5"/>
+          <rect x="52" y="48" width="8" height="7" fill="#7eb8cc" stroke="#fff" stroke-width="0.5"/>
+          <ellipse cx="43" cy="64" rx="18" ry="5" fill="#5a9aaa" opacity="0.85"/>
+          <ellipse cx="43" cy="63" rx="14" ry="3.2" fill="#7ec8d4"/>
+          <path d="M32 58 Q36 54 40 58" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="1.2"/>
+          <path d="M46 57 Q50 53 54 57" fill="none" stroke="rgba(255,255,255,0.65)" stroke-width="1.1"/>
+          <circle cx="38" cy="62" r="1.2" fill="rgba(255,255,255,0.55)"/>
+          <circle cx="48" cy="61.5" r="1" fill="rgba(255,255,255,0.45)"/>
+          <rect x="58" y="34" width="6" height="14" rx="1" fill="#9a6a52"/>
+        </svg>`;
+      const html = `<div class="iso-onsen" title="${place.title}">
+        <i class="iso-onsen__steam"></i><i class="iso-onsen__steam"></i><i class="iso-onsen__steam"></i>
+        ${svg}
+        <div class="iso-onsen__label"><strong>${place.title}</strong><span>${place.price || ""}</span></div>
+      </div>`;
+      return L.divIcon({
+        className: "custom-marker iso-wrap",
+        html,
+        iconSize: [108, 132],
+        iconAnchor: [54, 124]
+      });
+    }
+
+    function fujiIcon(place) {
+      const svg = `
+        <svg class="iso-fuji__svg" viewBox="0 0 100 88" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <ellipse cx="50" cy="82" rx="34" ry="4.5" fill="rgba(28,36,48,0.14)"/>
+          <path d="M8 72 L50 12 L92 72 Z" fill="#6b7c94" stroke="#4a5a72" stroke-width="0.8"/>
+          <path d="M50 12 L78 58 L50 72 Z" fill="#556578" stroke="#3d4c60" stroke-width="0.6"/>
+          <path d="M34 40 L50 12 L66 40 L58 44 L50 34 L42 44 Z" fill="#f4f7fc" stroke="#d8e2f0" stroke-width="0.6"/>
+          <path d="M42 36 L50 22 L58 36 L53 38 L50 32 L47 38 Z" fill="#ffffff"/>
+          <path d="M20 72 Q50 62 80 72" fill="none" stroke="#7eb8cc" stroke-width="2.2" opacity="0.55"/>
+          <path d="M24 74 Q50 66 76 74" fill="none" stroke="#a8d4e0" stroke-width="1.4" opacity="0.45"/>
+        </svg>`;
+      const html = `<div class="iso-fuji" title="${place.title}">
+        <i class="iso-fuji__cloud"></i><i class="iso-fuji__cloud"></i>
+        ${svg}
+        <div class="iso-fuji__label"><strong>${place.title}</strong><span>${place.price || ""}</span></div>
+      </div>`;
+      return L.divIcon({
+        className: "custom-marker iso-wrap",
+        html,
+        iconSize: [120, 140],
+        iconAnchor: [60, 132]
+      });
+    }
+
+    function markerIconFor(m) {
+      if (m.type === "disney") return disneyIcon(m);
+      if (m.type === "airport") return airportIcon(m);
+      if (m.type === "spot") return spotIcon(m);
+      if (m.type === "onsen") return onsenIcon(m);
+      if (m.type === "fuji") return fujiIcon(m);
+      return hotelBuildingIcon(m);
+    }
+
+    function durationGlyph(mode) {
+      if (mode === "bus") {
+        return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="6" width="18" height="11" rx="2.2" fill="#fff"/><rect x="5" y="8" width="4" height="3.2" rx="0.5" fill="#e67e22"/><rect x="10" y="8" width="4" height="3.2" rx="0.5" fill="#e67e22"/><rect x="15" y="8" width="4" height="3.2" rx="0.5" fill="#e67e22"/><circle cx="8" cy="18" r="1.7" fill="#fff"/><circle cx="16" cy="18" r="1.7" fill="#fff"/></svg>`;
+      }
+      if (mode === "walk") {
+        return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="5.5" r="2.2" fill="#fff"/><path d="M10 9.5 L14 9.5 L15.5 14 L12.8 21 M14 9.5 L9.5 14.5 L11 21" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      }
+      if (mode === "view") {
+        return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 12 Q12 5 21 12 Q12 19 3 12 Z" stroke="#fff" stroke-width="1.6" fill="rgba(255,255,255,0.2)"/><circle cx="12" cy="12" r="2.4" fill="#fff"/></svg>`;
+      }
+      return `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="7" width="16" height="10" rx="2" fill="#fff"/><rect x="6" y="9" width="4" height="3" rx="0.6" fill="#1d6feb"/><rect x="11" y="9" width="4" height="3" rx="0.6" fill="#1d6feb"/><rect x="16" y="9" width="2.5" height="3" rx="0.5" fill="#1d6feb"/><circle cx="8" cy="18" r="1.6" fill="#fff"/><circle cx="16" cy="18" r="1.6" fill="#fff"/></svg>`;
+    }
+
+    function durationIcon(leg) {
+      const mode = leg.mode || resolveTransitMode(leg.fromId, leg.toId);
+      const html = `<div class="route-duration route-duration--${mode}">
+        <div class="route-duration__glyph">${durationGlyph(mode)}</div>
+        <div class="route-duration__text"><strong>${leg.duration}</strong><span>${leg.detail}</span></div>
+      </div>`;
+      return L.divIcon({
+        className: "custom-marker dur-wrap",
+        html,
+        iconSize: [178, 48],
+        iconAnchor: [89, 24]
+      });
+    }
+
+    function pathMidpoint(fromId, toId) {
+      let path = transitPathBetween(fromId, toId);
+      if (!path || path.length < 2) {
+        const a = flatPois.find((p) => p.id === fromId);
+        const b = flatPois.find((p) => p.id === toId);
+        if (!a || !b) return null;
+        path = [
+          [a.lat, a.lng],
+          [b.lat, b.lng]
+        ];
+      }
+      const segs = [];
+      let total = 0;
+      for (let i = 1; i < path.length; i++) {
+        const d = kmDistance(
+          { lat: path[i - 1][0], lng: path[i - 1][1] },
+          { lat: path[i][0], lng: path[i][1] }
+        );
+        segs.push(d);
+        total += d;
+      }
+      if (total <= 0) return path[Math.floor(path.length / 2)];
+      let remain = total / 2;
+      for (let i = 0; i < segs.length; i++) {
+        if (remain > segs[i]) {
+          remain -= segs[i];
+          continue;
+        }
+        const t = segs[i] === 0 ? 0 : remain / segs[i];
+        const a = path[i];
+        const b = path[i + 1];
+        return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      }
+      return path[path.length - 1];
+    }
+
+    function clearDayOverlay() {
+      if (dayDetailLayer) dayDetailLayer.clearLayers();
+      const badge = document.getElementById("sceneBadge");
+      if (badge) badge.classList.remove("is-on");
+    }
+
+    function setSceneBadge(text) {
+      const badge = document.getElementById("sceneBadge");
+      if (!badge) return;
+      badge.innerHTML = text.replace(/^(Day\d+)/, "<em>$1</em>");
+      badge.classList.add("is-on");
+    }
+
+    function showDayOverlay(day) {
+      const cfg = DAY_OVERLAYS[day];
+      if (!cfg) {
+        clearDayOverlay();
+        return;
+      }
+      const layer = ensureDayDetailLayer();
+      layer.clearLayers();
+      setSceneBadge(cfg.badge);
+
+      cfg.hidePinIds.forEach((id) => {
+        const mk = markersById[id];
+        if (mk && markerLayer.hasLayer(mk)) markerLayer.removeLayer(mk);
+      });
+
+      cfg.markers.forEach((m, idx) => {
+        L.marker([m.lat, m.lng], {
+          icon: markerIconFor(m),
+          zIndexOffset: 800 + idx * 20,
+          riseOnHover: true
+        })
+          .on("click", () => focusPoi(m.id, true))
+          .addTo(layer);
+      });
+
+      cfg.legs.forEach((leg) => {
+        const mid = pathMidpoint(leg.fromId, leg.toId);
+        if (!mid) return;
+        L.marker(mid, {
+          icon: durationIcon(leg),
+          interactive: false,
+          zIndexOffset: 700
+        }).addTo(layer);
+      });
+    }
+
+    function hideDayOverlay() {
+      clearDayOverlay();
+      syncMarkerVisibility();
+    }
+
+    function setVisibleDay(day, { fit = true } = {}) {
+      visibleDay = day;
+      const dailyTab = document.querySelector('.tab.active[data-tab="daily"]');
+      if (dailyTab && DAY_OVERLAYS[day]) {
+        showDayOverlay(day);
+      } else {
+        hideDayOverlay();
+      }
+      syncMarkerVisibility();
+      if (dailyTab && DAY_OVERLAYS[day]) {
+        DAY_OVERLAYS[day].hidePinIds.forEach((id) => {
+          const mk = markersById[id];
+          if (mk && markerLayer.hasLayer(mk)) markerLayer.removeLayer(mk);
+        });
+      }
+      const latlngs = rebuildRoute();
+      rebuildLeaders();
+      if (fit && latlngs.length) {
+        const bounds = L.latLngBounds(latlngs);
+        map.flyToBounds(bounds.pad(latlngs.length === 1 ? 0.6 : 0.35), {
+          duration: 0.75,
+          maxZoom: day == null ? 10 : 12
+        });
+      }
+      return latlngs;
+    }
+
+    flatPois.forEach((poi, index) => {
+      const marker = L.marker(poiMapLatLng(poi), {
+        icon: createPinIcon(poi.day, index + 1, false),
+        riseOnHover: true,
+        zIndexOffset: index * 10
+      });
+
+      marker.bindTooltip(
+        `<div class="tip-day">DAY ${String(poi.day).padStart(2, "0")} · ${poi.date}</div>
+         <div class="tip-name">${poi.name} <span style="opacity:.65;font-weight:500">${poi.nameJa}</span></div>
+         <div class="tip-desc">${poi.desc}</div>
+         <div class="tip-transit">公交：${poi.transit}</div>`,
+        {
+          className: "poi-tip",
+          direction: "top",
+          offset: [0, -8],
+          opacity: 1
+        }
+      );
+
+      marker.on("click", () => focusPoi(poi.id, false));
+      marker.addTo(markerLayer);
+      markersById[poi.id] = marker;
+    });
+
+    rebuildRoute();
+    rebuildLeaders();
+
+    function fitAll() {
+      setVisibleDay(null, { fit: true });
+      const activeTab = document.querySelector(".tab.active");
+      if (activeTab && activeTab.dataset.tab === "daily") {
+        // 保持在每日详情时仍可手动显示全部
+      }
+    }
+
+    map.on("zoomend", () => {
+      const wantSpread = map.getZoom() < 10;
+      if (wantSpread !== usingSpread) applyMarkerMode(wantSpread);
+    });
+
+    map.fitBounds(L.latLngBounds(flatPois.map((p) => poiMapLatLng(p))).pad(0.18));
+
+    let activeId = null;
+
+    function focusPoi(id, pan = true) {
+      activeId = id;
+      const poi = flatPois.find((p) => p.id === id);
+      if (poi && visibleDay != null && poi.day !== visibleDay) {
+        setVisibleDay(poi.day, { fit: false });
+      }
+      flatPois.forEach((p, index) => {
+        markersById[p.id].setIcon(createPinIcon(p.day, index + 1, p.id === id));
+      });
+      document.querySelectorAll(".poi-item").forEach((el) => {
+        el.classList.toggle("active", el.dataset.id === id);
+      });
+      if (poi && pan) {
+        map.flyTo(poiMapLatLng(poi), Math.max(map.getZoom(), 11), { duration: 0.9 });
+        markersById[id].openTooltip();
+      }
+    }
+
+    function renderBudget() {
+      const transitTotal = budgetItems
+        .filter((i) => i.type === "transit")
+        .reduce((s, i) => s + yenOf(i), 0);
+      const hotelTotal = budgetItems
+        .filter((i) => i.type === "hotel")
+        .reduce((s, i) => s + yenOf(i), 0);
+      const grand = transitTotal + hotelTotal;
+
+      const rows = budgetItems
+        .filter((item) => item.type === "hotel")
+        .map((item) => {
+          const tag = '<span class="cost-tag hotel">酒店</span>';
+          return `<tr>
+            <td>D${String(item.day).padStart(2, "0")}</td>
+            <td>${tag}<strong>${item.name}</strong><br /><span style="color:var(--ink-soft)">${item.detail}</span></td>
+            <td class="yen">${formatMoney(item)}</td>
+          </tr>`;
+        })
+        .join("");
+
+      const transitCny = jpyToCny(transitTotal);
+      const hotelCnyTotal = jpyToCny(hotelTotal);
+      const grandCny = jpyToCny(grand);
+      const hotelCnyQuoted = budgetItems
+        .filter((i) => i.type === "hotel" && i.currency === "CNY" && !i.pending)
+        .reduce((s, i) => s + moneyOf(i), 0);
+      const hotelNights = budgetItems.filter((i) => i.type === "hotel").length;
+
+      document.getElementById("panel-budget").innerHTML = `
+        <div class="overview-card">
+          <h3>花费估算（2 人）</h3>
+          <p style="margin-bottom:12px">明细同时标日元与人民币参考。参考汇率：<b>1 人民币 ≈ ${CNY_TO_JPY} 日元</b>（约 100 日元 ≈ ${(100 / CNY_TO_JPY).toFixed(1)} 人民币），随市浮动，仅供对照。迪士尼门票未计入；机票已购不计入。</p>
+          <div class="cost-summary">
+            <div class="cost-sum-card">
+              <div class="label">公共交通 · 2人</div>
+              <div class="amount">${formatYen(transitTotal)}</div>
+              <div class="amount-cny">≈ ${formatCny(transitCny)}</div>
+              <div class="sub">约 ${formatYen(transitTotal / 2)} / ${formatCny(transitCny / 2)} 每人</div>
+            </div>
+            <div class="cost-sum-card">
+              <div class="label">酒店 · ${hotelNights} 晚</div>
+              <div class="amount">${formatYen(hotelTotal)}</div>
+              <div class="amount-cny">≈ ${formatCny(hotelCnyTotal)}</div>
+              <div class="sub">你给的人民币报价合计 ${formatCny(hotelCnyQuoted)}</div>
+            </div>
+            <div class="cost-sum-card total">
+              <div class="label">交通 + 酒店合计（参考）</div>
+              <div class="amount">${formatYen(grand)}</div>
+              <div class="amount-cny">≈ ${formatCny(grandCny)}</div>
+              <div class="sub">按 1 CNY ≈ ${CNY_TO_JPY} JPY 换算 · 不含机票 / 门票 / 餐饮</div>
+            </div>
+          </div>
+          <table class="cost-table">
+            <thead>
+              <tr><th>日</th><th>项目</th><th style="text-align:right">金额 / 人民币参考</th></tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+        <div class="overview-card">
+          <h3>说明</h3>
+          <div class="note-list">
+            <div class="note-item"><b>汇率：</b>页面统一按 1 人民币 ≈ ${CNY_TO_JPY} 日元换算；日元项显示「≈ CN¥」、人民币报价项显示「≈ ¥」，方便两边对照。</div>
+            <div class="note-item"><b>箱根自由乘车券：</b>按小田原发 2 日券 ¥6,000/人计入 Day6，覆盖 Day5–6 箱根内交通。</div>
+            <div class="note-item"><b>河口湖周遊パス：</b>计入 Day8 · ¥3,300/人（缆车往返+天晴号1次+巴士2日），比分开买约省 ¥700；下午骑行另计。</div>
+            <div class="note-item"><b>待补：</b>迪士尼门票另计；餐饮未计入。</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSidebar() {
+      document.getElementById("overview-days").innerHTML = `
+        <h3>日程速览</h3>
+        ${itinerary
+          .map(
+            (d) => `
+          <div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px">
+            <div style="width:10px;height:10px;border-radius:50%;margin-top:5px;background:${DAY_COLORS[d.day]}"></div>
+            <div>
+              <strong style="font-size:13px">Day ${String(d.day).padStart(2, "0")} · ${d.date}</strong>
+              <div style="font-size:12px;color:var(--ink-soft);margin-top:2px">${d.title} · ${d.area}</div>
+            </div>
+          </div>`
+          )
+          .join("")}
+      `;
+
+      const daily = document.getElementById("panel-daily");
+      daily.innerHTML = itinerary
+        .map((d, i) => {
+          const dayCosts = budgetItems.filter((b) => b.day === d.day);
+          const dayCostHtml = dayCosts.length
+            ? `<div class="transit-box" style="background:rgba(196,92,62,0.06);border-color:rgba(196,92,62,0.12)">
+                <b>当日花费 · </b>${dayCosts
+                  .map((c) => `${c.type === "hotel" ? "酒店" : "交通"} ${formatMoneyInline(c)}`)
+                  .join(" · ")}
+              </div>`
+            : "";
+
+          const poiHtml = d.pois
+            .map(
+              (p) => `
+            <div class="poi-item" data-id="${p.id}">
+              <div class="poi-dot" style="background:${DAY_COLORS[d.day]}"></div>
+              <div class="poi-text">
+                <strong>${p.name}</strong>
+                <span>${p.desc}</span>
+                <span class="poi-transit">公交：${p.transit}</span>
+              </div>
+            </div>`
+            )
+            .join("");
+
+          return `
+          <div class="day-block${i === 0 ? " open" : ""}" data-day="${d.day}">
+            <button class="day-head" type="button">
+              <div class="day-badge" style="background:${DAY_COLORS[d.day]}">D${String(d.day).padStart(2, "0")}</div>
+              <div class="day-head-text">
+                <strong>${d.date} · ${d.title}</strong>
+                <span>${d.area}</span>
+              </div>
+              <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="day-body">
+              <div class="transit-box${d.gmaps ? " has-gmaps" : ""}"${d.gmaps ? ` data-gmaps-day="${d.day}"` : ""}>
+                <b>当日交通 · </b>${d.transit}
+                ${
+                  d.gmaps
+                    ? `<button type="button" class="gmaps-cta" data-gmaps-day="${d.day}">打开 Google 公交导航 · ${d.gmaps.departureLabel.replace(/\s*（.*$/, "")}</button>`
+                    : ""
+                }
+              </div>
+              <div class="stay-box"><b>住宿 · </b>${d.stay}</div>
+              ${dayCostHtml}
+              ${d.note ? `<div class="stay-box">${d.note}</div>` : ""}
+              ${poiHtml}
+            </div>
+          </div>`;
+        })
+        .join("");
+
+      daily.querySelectorAll(".day-head").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const block = btn.closest(".day-block");
+          const willOpen = !block.classList.contains("open");
+          daily.querySelectorAll(".day-block").forEach((b) => b.classList.remove("open"));
+          if (willOpen) {
+            block.classList.add("open");
+            setVisibleDay(Number(block.dataset.day), { fit: true });
+          } else {
+            setVisibleDay(null, { fit: true });
+          }
+        });
+      });
+
+      daily.querySelectorAll(".poi-item").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          focusPoi(el.dataset.id, true);
+        });
+      });
+
+      daily.querySelectorAll("[data-gmaps-day]").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const day = Number(el.dataset.gmapsDay);
+          const dayData = itinerary.find((d) => d.day === day);
+          if (dayData && dayData.gmaps) openGmapsInTab(dayData.gmaps);
+        });
+      });
+    }
+
+    const TODO_ITEMS = [
+      {
+        id: "tominoko-book",
+        level: "high",
+        title: "确认富之湖酒店 1/7–1/8 是否已锁房",
+        desc: "富ノ湖ホテル · 800 元/晚 × 2。核对确认函日期、房型与是否含餐/温泉。"
+      },
+      {
+        id: "setsugetsuka-book",
+        level: "high",
+        title: "确认雪月花 1/5–1/6 是否已锁房",
+        desc: "强罗温泉 季之汤雪月花 · 2300 元/晚 × 2。核对确认函日期、含餐与露天風呂房型。"
+      },
+      {
+        id: "tokyo-hotel-d2",
+        level: "high",
+        title: "尽快定 Day2–3 东京市区酒店",
+        desc: "1/2 晚迪士尼结束后进东京，连住两晚（1/2–1/3）。定好后把店名、价格和坐标发我，可更新地图与预算。"
+      },
+      {
+        id: "day9-tokyo-hotel",
+        level: "mid",
+        title: "1/9 回东京的酒店尽快定点",
+        desc: "芝公园附近约 1000 元档；靠近赤羽桥/滨松町方便次日去成田。"
+      },
+      {
+        id: "hotel-hops",
+        level: "mid",
+        title: "换酒店仍然偏多",
+        desc: "CVS 湾酒店→东京待定→镰仓可可尼→强罗雪月花（连住）→富之湖酒店（连住）→东京小酒店；连续两段连住，搬家少两轮。"
+      },
+      {
+        id: "kamakura-one-night",
+        level: "mid",
+        title: "镰仓只有下午+傍晚，别排太满",
+        desc: "Day4 下午抵达：放行李 + 江之电 1 站即可。大佛可改到次日清晨再去箱根前。"
+      },
+      {
+        id: "day1-late",
+        level: "mid",
+        title: "Day1 晚到浦安较累",
+        desc: "15:55 落地约晚上才到 CVS 湾酒店（市川盐浜）。提前确认可晚入住；馆内一楼有 Lawson。"
+      },
+      {
+        id: "disney-ticket",
+        level: "mid",
+        title: "迪士尼门票未计入预算",
+        desc: "乐园门票通常另计且需提前预约。陆/海二选一，热门项目也尽量早约。"
+      },
+      {
+        id: "g-liner-bus",
+        level: "low",
+        title: "箱根→河口湖 / 河口湖→东京巴士尽量订座",
+        desc: "G-liner、新宿富士五湖高速巴士旺季可能满员。Day9 回东京也建议预约。"
+      },
+      {
+        id: "day10-buffer",
+        level: "low",
+        title: "返程日从东京去成田较轻松",
+        desc: "HB321 15:10 起飞；建议 09:30 前后从芝公园出发，11:30 前到 T2。"
+      },
+      {
+        id: "meals-budget",
+        level: "low",
+        title: "餐饮费用尚未计入",
+        desc: "当前花费页主要是交通+酒店。两人十日餐费另估，避免总预算偏乐观。"
+      }
+    ];
+
+    const TODO_STORAGE_KEY = "wade-kanto-todo-v1";
+
+    function loadTodoDone() {
+      try {
+        return JSON.parse(localStorage.getItem(TODO_STORAGE_KEY) || "{}");
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveTodoDone(map) {
+      localStorage.setItem(TODO_STORAGE_KEY, JSON.stringify(map));
+    }
+
+    function renderTodo() {
+      const doneMap = loadTodoDone();
+      const doneCount = TODO_ITEMS.filter((t) => doneMap[t.id]).length;
+      const levelLabel = { high: "优先", mid: "建议", low: "留意" };
+
+      const listHtml = TODO_ITEMS.map((item) => {
+        const done = !!doneMap[item.id];
+        return `
+          <label class="todo-item${done ? " done" : ""}" data-todo-id="${item.id}">
+            <input type="checkbox" ${done ? "checked" : ""} />
+            <div>
+              <span class="todo-title">
+                <span class="todo-level ${item.level}">${levelLabel[item.level]}</span>
+                ${item.title}
+              </span>
+              <div class="todo-desc">${item.desc}</div>
+            </div>
+          </label>`;
+      }).join("");
+
+      document.getElementById("panel-todo").innerHTML = `
+        <div class="overview-card">
+          <h3>待办 · 可能不合理处</h3>
+          <p class="todo-progress">已处理 ${doneCount} / ${TODO_ITEMS.length} · 勾选后会保存在本机浏览器</p>
+          <div class="note-list">${listHtml}</div>
+        </div>
+        <div class="overview-card">
+          <h3>怎么用</h3>
+          <div class="note-list">
+            <div class="note-item"><b>优先：</b>先处理订房与确认函，避免出发前无房。</div>
+            <div class="note-item"><b>建议：</b>行程节奏与换宿问题，有时间再优化。</div>
+            <div class="note-item"><b>留意：</b>出发前再核对一次即可。</div>
+          </div>
+        </div>
+      `;
+
+      document.querySelectorAll("#panel-todo .todo-item input").forEach((input) => {
+        input.addEventListener("change", () => {
+          const id = input.closest(".todo-item").dataset.todoId;
+          const map = loadTodoDone();
+          if (input.checked) map[id] = true;
+          else delete map[id];
+          saveTodoDone(map);
+          renderTodo();
+        });
+      });
+    }
+
+    renderSidebar();
+    renderBudget();
+    renderTodo();
+
+    document.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById(`panel-${tab.dataset.tab}`).classList.add("active");
+
+        if (tab.dataset.tab === "daily") {
+          const openBlock = document.querySelector("#panel-daily .day-block.open");
+          const dayNum = openBlock ? Number(openBlock.dataset.day) : 1;
+          if (!openBlock) {
+            const first = document.querySelector("#panel-daily .day-block");
+            if (first) first.classList.add("open");
+          }
+          setVisibleDay(dayNum || 1, { fit: true });
+        } else if (tab.dataset.tab === "overview" || tab.dataset.tab === "todo") {
+          setVisibleDay(null, { fit: true });
+        }
+      });
+    });
+
+    document.getElementById("btn-fit").addEventListener("click", () => {
+      setVisibleDay(null, { fit: true });
+    });
+
+    let playTimer = null;
+    document.getElementById("btn-play").addEventListener("click", () => {
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+        document.getElementById("btn-play").textContent = "沿路线浏览";
+        return;
+      }
+      setVisibleDay(null, { fit: false });
+      let i = 0;
+      document.getElementById("btn-play").textContent = "停止浏览";
+      focusPoi(flatPois[0].id, true);
+      playTimer = setInterval(() => {
+        i += 1;
+        if (i >= flatPois.length) {
+          clearInterval(playTimer);
+          playTimer = null;
+          document.getElementById("btn-play").textContent = "沿路线浏览";
+          return;
+        }
+        focusPoi(flatPois[i].id, true);
+      }, 1800);
+    });
+
+    const sidebar = document.getElementById("sidebar");
+    const mobileToggle = document.getElementById("mobileToggle");
+    const mobileScrim = document.getElementById("mobileScrim");
+
+    function isMobileLayout() {
+      return window.matchMedia("(max-width: 820px)").matches;
+    }
+
+    function setSidebarOpen(open) {
+      sidebar.classList.toggle("open", open);
+      mobileToggle.textContent = open ? "收起行程" : "查看行程";
+      if (mobileScrim) {
+        mobileScrim.classList.toggle("is-on", open && isMobileLayout());
+        mobileScrim.setAttribute("aria-hidden", open ? "false" : "true");
+      }
+      document.body.style.overflow = open && isMobileLayout() ? "hidden" : "";
+    }
+
+    mobileToggle.addEventListener("click", () => {
+      setSidebarOpen(!sidebar.classList.contains("open"));
+    });
+    if (mobileScrim) {
+      mobileScrim.addEventListener("click", () => setSidebarOpen(false));
+    }
+    if (isMobileLayout()) setSidebarOpen(false);
+
+    // 手机：点地图浮标时自动收起面板，方便看地图
+    map.on("click", () => {
+      if (isMobileLayout() && sidebar.classList.contains("open")) setSidebarOpen(false);
+    });
+
+    // 底部面板下拉关闭
+    let touchStartY = null;
+    sidebar.addEventListener(
+      "touchstart",
+      (e) => {
+        if (!isMobileLayout() || !sidebar.classList.contains("open")) return;
+        const scrollEl = sidebar.querySelector(".panel-scroll");
+        if (scrollEl && scrollEl.scrollTop > 0) {
+          touchStartY = null;
+          return;
+        }
+        touchStartY = e.touches[0].clientY;
+      },
+      { passive: true }
+    );
+    sidebar.addEventListener(
+      "touchend",
+      (e) => {
+        if (touchStartY == null) return;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        touchStartY = null;
+        if (dy > 70) setSidebarOpen(false);
+      },
+      { passive: true }
+    );
+
+    window.addEventListener("resize", () => {
+      if (!isMobileLayout()) {
+        sidebar.classList.add("open");
+        if (mobileScrim) mobileScrim.classList.remove("is-on");
+        document.body.style.overflow = "";
+      }
+    });
+  </script>
+</body>
+</html>
