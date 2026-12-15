@@ -1221,9 +1221,9 @@
       .cost-table { font-size: 12px; }
       .route-flow { gap: 6px; }
       .route-pill { font-size: 11px; padding: 4px 8px; }
-      /* 缩小浮标，避免挡地图 */
-      .mini-house, .iso-disney, .iso-onsen, .iso-fuji { transform: scale(0.82); transform-origin: bottom center; }
-      .route-duration { transform: scale(0.9); transform-origin: center; }
+      /* 缩小浮标，避免挡地图（用 zoom 避免和浮动动画抢 transform） */
+      .custom-marker.iso-wrap { zoom: 0.82; }
+      .custom-marker.dur-wrap { zoom: 0.9; }
       .leaflet-control-zoom {
         margin-bottom: max(90px, calc(env(safe-area-inset-bottom) + 76px)) !important;
         margin-right: 12px !important;
