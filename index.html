@@ -2,10 +2,12 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#c45c3e" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="Wade旅行计划 · 2027关东环线十日公共交通互动攻略（迪士尼/东京·镰仓·箱根强罗·河口湖·成田返港）" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23c45c3e'/%3E%3Cpath d='M10 48 L32 16 L54 48 Z' fill='%232f6f7e'/%3E%3Cpath d='M24 28 L32 16 L40 28 L36 30 L32 25 L28 30 Z' fill='%23fff'/%3E%3C/svg%3E" />
   <title>Wade旅行计划 · 关东环线十日</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,23 +19,27 @@
     :root {
       --ink: #1c2430;
       --ink-soft: #3d4a5c;
-      --mist: rgba(255, 252, 248, 0.78);
-      --mist-strong: rgba(255, 252, 248, 0.92);
+      --mist: rgba(255, 252, 248, 0.84);
+      --mist-strong: rgba(255, 252, 248, 0.95);
       --line: rgba(28, 36, 48, 0.1);
       --accent: #c45c3e;
       --accent-deep: #9a3f28;
       --sea: #2f6f7e;
       --shadow: 0 18px 50px rgba(28, 36, 48, 0.14);
+      --sheet-visible-h: 0px;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     html, body {
       height: 100%;
+      height: 100dvh;
       overflow: hidden;
-      font-family: "Noto Sans SC", system-ui, sans-serif;
+      overscroll-behavior: none;
+      font-family: "Noto Sans SC", system-ui, -apple-system, sans-serif;
       color: var(--ink);
       background: #d8e2e8;
+      -webkit-text-size-adjust: 100%;
     }
 
     #map { position: absolute; inset: 0; z-index: 1; }
@@ -679,7 +685,7 @@
     .scene-badge {
       position: fixed;
       top: 20px;
-      right: 20px;
+      right: 132px;
       z-index: 950;
       display: none;
       align-items: center;
@@ -1105,142 +1111,718 @@
       );
     }
     .legend-line--bus::after { background: #e67e22; }
-    .mobile-toggle {
-      display: none;
-      position: fixed;
-      left: max(16px, env(safe-area-inset-left));
-      bottom: max(18px, env(safe-area-inset-bottom));
-      z-index: 1100;
-      border: none;
-      background: var(--accent);
-      color: #fff;
+
+    /* —— 新增通用增强组件（桌面+手机通用） —— */
+    .poi-ja {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-soft);
+      opacity: 0.82;
+      margin-left: 4px;
+    }
+
+    .poi-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .poi-act-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
       border-radius: 999px;
-      padding: 13px 20px;
+      border: 1px solid rgba(47, 111, 126, 0.22);
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--sea);
       font-family: inherit;
-      font-size: 14px;
-      font-weight: 700;
-      box-shadow: 0 12px 28px rgba(196, 92, 62, 0.35);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .poi-act-btn:hover { background: rgba(47, 111, 126, 0.1); }
+    .poi-act-btn:active { transform: scale(0.97); }
+    .poi-act-btn--copy {
+      border-color: rgba(28, 36, 48, 0.15);
+      color: var(--ink-soft);
+    }
+
+    .overview-day-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .overview-day-row:hover,
+    .overview-day-row:active {
+      background: rgba(196, 92, 62, 0.08);
+    }
+    .overview-day-arrow {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--accent);
+      opacity: 0.7;
+      align-self: center;
+      flex-shrink: 0;
+    }
+
+    .budget-filters {
+      display: flex;
+      gap: 6px;
+      margin: 4px 0 12px;
+      flex-wrap: wrap;
+    }
+
+    .budget-filter-btn {
+      border: 1px solid rgba(28, 36, 48, 0.12);
+      background: rgba(255, 255, 255, 0.7);
+      color: var(--ink-soft);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
       touch-action: manipulation;
     }
 
-    .mobile-scrim {
+    .budget-filter-btn.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #fff;
+    }
+
+    .budget-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .budget-row-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 13px;
+      background: rgba(28, 36, 48, 0.035);
+      border: 1px solid rgba(28, 36, 48, 0.06);
+    }
+
+    .budget-row-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .budget-row-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      margin-bottom: 3px;
+    }
+
+    .budget-day-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #fff;
+    }
+
+    .budget-row-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .budget-row-detail {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--ink-soft);
+    }
+
+    .budget-row-amount {
+      text-align: right;
+      flex-shrink: 0;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.35;
+      white-space: nowrap;
+    }
+
+    /* —— 移动端专属交互元素（桌面端隐藏） —— */
+    .mobile-day-bar {
       display: none;
+    }
+
+    .sheet-snap-btn {
+      display: none;
+    }
+
+    .ctrl-btn--legend {
+      display: none;
+    }
+
+    .mobile-poi-card {
+      display: none;
+    }
+
+    .copy-toast {
       position: fixed;
-      inset: 0;
-      z-index: 999;
-      background: rgba(20, 28, 36, 0.28);
+      top: max(18px, calc(env(safe-area-inset-top) + 10px));
+      left: 50%;
+      transform: translate(-50%, -16px);
+      z-index: 2000;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(28, 36, 48, 0.92);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.25s ease;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      white-space: nowrap;
+      max-width: calc(100vw - 32px);
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .mobile-scrim.is-on {
+    .copy-toast.is-on {
       opacity: 1;
-      pointer-events: auto;
+      transform: translate(-50%, 0);
     }
 
-    .sidebar-handle {
+    .sidebar-handle-wrap {
       display: none;
-      width: 42px;
-      height: 5px;
-      border-radius: 999px;
-      background: rgba(28, 36, 48, 0.18);
-      margin: 10px auto 2px;
-      flex-shrink: 0;
     }
 
+    .sidebar-header-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    /* ================== 手机端全面适配（<= 820px） ================== */
     @media (max-width: 820px) {
-      .scene-badge {
-        top: max(10px, env(safe-area-inset-top));
-        right: 10px;
-        left: auto;
-        width: auto;
-        max-width: calc(100vw - 150px);
-        font-size: 10px;
-        padding: 6px 10px;
-        text-align: left;
+      .atmosphere {
+        background:
+          linear-gradient(180deg, rgba(20, 28, 36, 0.16) 0%, transparent 18%),
+          radial-gradient(ellipse 80% 40% at 50% 0%, rgba(255, 248, 240, 0.35), transparent 65%);
       }
-      .sidebar {
-        top: max(10px, env(safe-area-inset-top));
-        left: max(8px, env(safe-area-inset-left));
-        right: auto;
-        bottom: max(72px, calc(env(safe-area-inset-bottom) + 56px));
-        width: min(168px, 42vw);
-        max-height: none;
-        border-radius: 16px;
-        transform: translateX(calc(-100% - 16px));
-        transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-        animation: none;
-        zoom: 0.88;
-        padding-bottom: 0;
-      }
-      .sidebar.open { transform: translateX(0); }
-      .sidebar-handle { display: none; }
-      .sidebar-header {
-        padding: 12px 10px 8px;
-      }
-      .sidebar-header h1 { font-size: 15px; line-height: 1.2; }
-      .sidebar-header p { display: none; }
-      .eyebrow { font-size: 9px; margin-bottom: 6px; letter-spacing: 0.12em; }
-      .meta-row { margin-top: 6px; gap: 4px; }
-      .chip { font-size: 10px; padding: 3px 6px; }
-      .tabs {
-        padding: 0 6px;
-        gap: 2px;
-        flex-wrap: wrap;
-      }
-      .tab {
-        flex: 1 1 40%;
-        min-height: 32px;
-        padding: 6px 4px;
-        font-size: 11px;
-        border-radius: 8px;
-      }
-      .panel-scroll {
-        padding: 8px 8px 12px;
+
+      /* 1. 顶部横向快捷日程胶丸栏 */
+      .mobile-day-bar {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        position: fixed;
+        top: max(8px, env(safe-area-inset-top));
+        left: 0;
+        right: 0;
+        z-index: 1030;
+        padding: 4px 12px 8px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        white-space: nowrap;
+        scrollbar-width: none;
         -webkit-overflow-scrolling: touch;
       }
-      .overview-card { padding: 10px; border-radius: 12px; margin-bottom: 8px; }
-      .overview-card h3 { font-size: 13px; }
-      .overview-card p, .flight-meta, .note-item { font-size: 11px; line-height: 1.45; }
-      .day-block { margin-bottom: 6px; }
-      .day-head { min-height: 40px; padding: 8px; }
-      .day-badge { font-size: 10px; }
-      .poi-item { padding: 8px 4px; min-height: 36px; font-size: 11px; }
-      .gmaps-btn, .ctrl-btn {
-        min-height: 34px;
-        font-size: 11px;
-        padding: 6px 8px;
-      }
-      .mobile-toggle {
-        display: block;
-        left: max(8px, env(safe-area-inset-left));
-        bottom: max(14px, env(safe-area-inset-bottom));
-        padding: 10px 14px;
+      .mobile-day-bar::-webkit-scrollbar { display: none; }
+
+      .mday-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.75);
+        background: rgba(255, 252, 248, 0.9);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        box-shadow: 0 6px 16px rgba(28, 36, 48, 0.12);
+        color: var(--ink);
+        font-family: inherit;
         font-size: 12px;
+        font-weight: 700;
+        flex-shrink: 0;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+        transition: background 0.18s, color 0.18s, transform 0.12s;
       }
-      .mobile-scrim { display: none; }
+      .mday-pill:active { transform: scale(0.96); }
+      .mday-pill__dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+      .mday-pill.active {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: #fff;
+        box-shadow: 0 8px 20px rgba(28, 36, 48, 0.25);
+      }
+
+      /* 2. 顶部次级浮标与地图悬浮按钮 */
+      .scene-badge {
+        top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+        left: 12px;
+        right: auto;
+        max-width: calc(100vw - 118px);
+        font-size: 11px;
+        padding: 6px 11px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        transition: opacity 0.2s ease;
+      }
+
       .map-controls {
-        top: max(48px, calc(env(safe-area-inset-top) + 40px));
-        bottom: auto;
+        top: calc(max(8px, env(safe-area-inset-top)) + 44px);
         right: 10px;
         left: auto;
+        bottom: auto;
+        z-index: 1010;
         flex-direction: column;
         align-items: flex-end;
+        gap: 6px;
+        transition: opacity 0.2s ease;
       }
-      .legend { display: none; }
-      .cost-summary { grid-template-columns: 1fr; gap: 6px; }
-      .cost-table { font-size: 10px; }
-      .route-flow { gap: 4px; }
-      .route-pill { font-size: 10px; padding: 3px 6px; }
-      .custom-marker.iso-wrap { zoom: 0.78; }
-      .custom-marker.dur-wrap { zoom: 0.85; }
+
+      body.sheet-is-full .map-controls,
+      body.sheet-is-full .scene-badge,
+      body.sheet-is-full .legend {
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+
+      .ctrl-btn {
+        min-height: 36px;
+        padding: 7px 12px;
+        border-radius: 999px;
+        font-size: 12px;
+        background: rgba(255, 252, 248, 0.92);
+        box-shadow: 0 6px 18px rgba(28, 36, 48, 0.14);
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+
+      .ctrl-btn--legend {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .legend {
+        display: none;
+        top: calc(max(8px, env(safe-area-inset-top)) + 170px);
+        right: 10px;
+        bottom: auto;
+        z-index: 1025;
+        max-width: 210px;
+        padding: 11px 13px;
+        background: rgba(255, 252, 248, 0.96);
+      }
+      .legend.mobile-open {
+        display: block;
+        animation: fadeUp 0.2s ease both;
+      }
+
+      /* 隐藏移动端多余的旧左按钮与桌面缩放按钮（双指缩放更自然） */
       .leaflet-control-zoom {
-        margin-top: 10px !important;
-        margin-right: 10px !important;
-        margin-bottom: 10px !important;
+        display: none !important;
       }
+      .leaflet-control-attribution {
+        font-size: 9px !important;
+        background: rgba(255, 255, 255, 0.55) !important;
+        padding: 1px 5px !important;
+        margin-bottom: calc(var(--sheet-visible-h, 138px) + 2px) !important;
+        transition: margin-bottom 0.28s ease;
+      }
+
+      /* 3. 立体地标与耗时胶囊：用独立 scale 代替 zoom，锚点零偏移且保留浮动动画 */
+      .mini-house,
+      .iso-disney,
+      .iso-onsen,
+      .iso-fuji {
+        scale: 0.72;
+        transform-origin: 50% 93%;
+      }
+      .iso-airport,
+      .iso-spot {
+        scale: 0.76;
+        transform-origin: 50% 90%;
+      }
+      .route-duration {
+        scale: 0.76;
+        transform-origin: 50% 50%;
+      }
+      /* 手机上禁用鼠标悬停黑框 tooltip，改用底部悬浮景点卡，避免出界遮挡 */
+      .leaflet-tooltip.poi-tip {
+        display: none !important;
+      }
+
+      /* 4. 手机端选中景点悬浮速览卡（位于底部抽屉正上方） */
+      .mobile-poi-card {
+        display: block;
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        bottom: calc(var(--sheet-visible-h, 138px) + 10px);
+        z-index: 1015;
+        padding: 12px 14px;
+        border-radius: 18px;
+        background: rgba(28, 36, 48, 0.94);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        color: #f8f6f2;
+        box-shadow: 0 14px 34px rgba(15, 20, 28, 0.32);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        opacity: 0;
+        transform: translateY(14px);
+        pointer-events: none;
+        transition: opacity 0.22s ease, transform 0.22s ease, bottom 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .mobile-poi-card.is-on {
+        opacity: 1;
+        transform: translateY(0);
+        pointer-events: auto;
+      }
+      body.sheet-is-full .mobile-poi-card {
+        opacity: 0 !important;
+        pointer-events: none !important;
+      }
+      .mpoi-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .mpoi-day {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        color: #f0b090;
+        text-transform: uppercase;
+      }
+      .mpoi-title {
+        font-size: 15px;
+        font-weight: 700;
+        margin-top: 2px;
+        line-height: 1.3;
+      }
+      .mpoi-ja {
+        font-size: 11px;
+        color: rgba(248, 246, 242, 0.68);
+        font-weight: 500;
+        margin-left: 5px;
+      }
+      .mpoi-close {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: none;
+        background: rgba(255, 255, 255, 0.14);
+        color: #fff;
+        font-size: 16px;
+        line-height: 1;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        cursor: pointer;
+      }
+      .mpoi-desc {
+        margin-top: 5px;
+        font-size: 12px;
+        line-height: 1.45;
+        color: rgba(248, 246, 242, 0.86);
+      }
+      .mpoi-transit {
+        margin-top: 4px;
+        font-size: 11px;
+        color: #9ed0db;
+        font-weight: 500;
+      }
+      .mpoi-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .mpoi-btn {
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        min-height: 36px;
+        padding: 6px 10px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(255, 255, 255, 0.12);
+        color: #fff;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .mpoi-btn--primary {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+
+      /* 5. 三档可拖拽底部抽屉（peek 迷你 / half 半屏 / full 全屏） */
+      .sidebar {
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        height: 87dvh;
+        max-height: 87dvh;
+        z-index: 1050;
+        border-radius: 22px 22px 0 0;
+        background: rgba(255, 252, 248, 0.96);
+        backdrop-filter: blur(24px) saturate(1.3);
+        -webkit-backdrop-filter: blur(24px) saturate(1.3);
+        border: 1px solid rgba(255, 255, 255, 0.8);
+        border-bottom: none;
+        box-shadow: 0 -10px 36px rgba(20, 28, 36, 0.18);
+        animation: none;
+        transform: translate3d(0, var(--sheet-y, 40%), 0);
+        transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        will-change: transform;
+      }
+      .sidebar.is-dragging {
+        transition: none !important;
+      }
+
+      .sidebar-handle-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 9px 0 3px;
+        flex-shrink: 0;
+        cursor: grab;
+        touch-action: none;
+      }
+      .sidebar-handle {
+        display: block;
+        width: 40px;
+        height: 4.5px;
+        border-radius: 999px;
+        background: rgba(28, 36, 48, 0.22);
+        margin: 0;
+      }
+
+      .sidebar-header {
+        padding: 4px 16px 10px;
+        border-bottom: 1px solid rgba(28, 36, 48, 0.08);
+        touch-action: none;
+      }
+      .eyebrow { display: none; }
+      .sidebar-header h1 {
+        font-size: 18px;
+        line-height: 1.25;
+      }
+      .sidebar-header p {
+        display: none;
+      }
+      .meta-row {
+        margin-top: 5px;
+        gap: 5px;
+      }
+      .chip {
+        font-size: 11px;
+        padding: 3px 8px;
+      }
+
+      .sheet-snap-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-height: 32px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        border: 1px solid rgba(196, 92, 62, 0.25);
+        background: rgba(196, 92, 62, 0.1);
+        color: var(--accent-deep);
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        flex-shrink: 0;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        padding: 8px 14px 8px;
+        border-bottom: 1px solid rgba(28, 36, 48, 0.07);
+        background: rgba(255, 252, 248, 0.7);
+      }
+
+      .tab {
+        min-height: 38px;
+        padding: 8px 4px;
+        border-radius: 11px;
+        font-size: 13px;
+        font-weight: 700;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      .tab.active {
+        background: var(--accent);
+        color: #fff;
+        box-shadow: 0 4px 12px rgba(196, 92, 62, 0.28);
+      }
+
+      .panel-scroll {
+        padding: 12px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+      }
+
+      .overview-card {
+        padding: 14px;
+        border-radius: 16px;
+        margin-bottom: 12px;
+        background: #fff;
+        box-shadow: 0 4px 16px rgba(28, 36, 48, 0.04);
+      }
+      .overview-card h3 {
+        font-size: 15px;
+      }
+      .overview-card p,
+      .flight-meta,
+      .note-item {
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      .day-block {
+        margin-bottom: 10px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.85);
+        border: 1px solid rgba(28, 36, 48, 0.07);
+      }
+      .day-block.open {
+        background: #fff;
+        box-shadow: 0 6px 20px rgba(28, 36, 48, 0.06);
+      }
+      .day-head {
+        min-height: 58px;
+        padding: 12px 13px;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .day-badge {
+        width: 40px;
+        height: 40px;
+        font-size: 12px;
+      }
+      .day-head-text strong {
+        font-size: 14px;
+      }
+      .day-head-text span {
+        font-size: 12px;
+      }
+      .day-body {
+        padding: 0 13px 14px;
+      }
+
+      .transit-box {
+        font-size: 13px;
+        line-height: 1.58;
+        padding: 11px 12px;
+      }
+      .gmaps-cta {
+        display: flex;
+        width: 100%;
+        justify-content: center;
+        min-height: 38px;
+        margin-top: 10px;
+        font-size: 12px;
+        padding: 8px 12px;
+      }
+
+      .stay-box {
+        font-size: 13px;
+        line-height: 1.55;
+      }
+
+      .poi-item {
+        padding: 11px 10px;
+        border-radius: 13px;
+        margin-top: 4px;
+        background: rgba(28, 36, 48, 0.025);
+      }
+      .poi-text strong {
+        font-size: 14px;
+      }
+      .poi-text span {
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+      .poi-act-btn {
+        min-height: 30px;
+        padding: 5px 11px;
+        font-size: 11.5px;
+      }
+
+      .todo-item {
+        padding: 13px 12px;
+      }
+      .todo-item input {
+        width: 18px;
+        height: 18px;
+        margin-top: 2px;
+      }
+      .todo-title {
+        font-size: 13.5px;
+      }
+      .todo-desc {
+        font-size: 12.5px;
+        line-height: 1.55;
+      }
+
+      .cost-summary {
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .cost-sum-card {
+        padding: 11px;
+      }
+      .cost-sum-card .amount {
+        font-size: 16px;
+      }
+      .cost-sum-card .amount-cny {
+        font-size: 13.5px;
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .mini-house, .iso-disney, .iso-onsen, .iso-fuji, .route-duration, .route-vehicle__body {
           animation: none !important;
@@ -1248,38 +1830,57 @@
       }
     }
 
-    @media (max-width: 420px) {
-      .sidebar { width: min(148px, 40vw); zoom: 0.84; }
+    @media (max-width: 370px) {
+      .cost-summary {
+        grid-template-columns: 1fr;
+      }
+      .tab {
+        font-size: 12px;
+      }
     }
   </style>
 </head>
 <body>
   <div id="map"></div>
-  <div class="scene-badge" id="sceneBadge"><em>Day</em> 立体浮标 · 连线耗时</div>
   <div class="atmosphere"></div>
-  <div class="mobile-scrim" id="mobileScrim" aria-hidden="true"></div>
 
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-handle" aria-hidden="true"></div>
-    <div class="sidebar-header">
+  <!-- 手机端顶部横向快捷日程栏 -->
+  <nav class="mobile-day-bar" id="mobileDayBar" aria-label="快捷切换日程"></nav>
+
+  <div class="scene-badge" id="sceneBadge"><em>Day</em> 立体浮标 · 连线耗时</div>
+  <div class="copy-toast" id="copyToast" role="status" aria-live="polite"></div>
+
+  <!-- 手机端选中景点悬浮速览卡 -->
+  <div class="mobile-poi-card" id="mobilePoiCard" aria-live="polite"></div>
+
+  <aside class="sidebar" id="sidebar" data-sheet="half">
+    <div class="sidebar-handle-wrap" id="sheetHandle" aria-label="上下拖动调整面板高度">
+      <div class="sidebar-handle" aria-hidden="true"></div>
+    </div>
+    <div class="sidebar-header" id="sheetHeader">
       <div class="eyebrow">Travel Plan</div>
-      <h1>Wade旅行计划</h1>
-      <p>关东环线十日 · 公共交通 · 先迪士尼/东京 · 再镰仓箱根河口湖</p>
-      <div class="meta-row">
-        <span class="chip">2027.1.1 — 1.10</span>
-        <span class="chip">香港 ⇄ 成田</span>
-        <span class="chip">全公交版</span>
+      <div class="sidebar-header-top">
+        <div>
+          <h1>Wade旅行计划 · 关东十日</h1>
+          <p>关东环线十日 · 公共交通 · 先迪士尼/东京 · 再镰仓箱根河口湖</p>
+          <div class="meta-row">
+            <span class="chip">2027.1.1 — 1.10</span>
+            <span class="chip">香港 ⇄ 成田</span>
+            <span class="chip">全公交版</span>
+          </div>
+        </div>
+        <button type="button" class="sheet-snap-btn" id="sheetSnapBtn" aria-label="切换面板高度">全屏阅读</button>
       </div>
     </div>
 
-    <div class="tabs">
+    <div class="tabs" id="sheetTabs">
       <button class="tab active" data-tab="overview">总览</button>
-      <button class="tab" data-tab="daily">每日详情</button>
+      <button class="tab" data-tab="daily">每日</button>
       <button class="tab" data-tab="budget">花费</button>
-      <button class="tab" data-tab="todo">待办提醒</button>
+      <button class="tab" data-tab="todo">待办</button>
     </div>
 
-    <div class="panel-scroll">
+    <div class="panel-scroll" id="panelScroll">
       <div class="panel active" id="panel-overview">
         <div class="overview-card">
           <h3>航班信息（按你的机票）</h3>
@@ -1340,20 +1941,19 @@
   </aside>
 
   <div class="map-controls">
-    <button class="ctrl-btn" id="btn-fit">显示全部景点</button>
-    <button class="ctrl-btn" id="btn-play">沿路线浏览</button>
+    <button class="ctrl-btn" id="btn-fit">全景路线</button>
+    <button class="ctrl-btn" id="btn-play">路线巡览</button>
+    <button class="ctrl-btn ctrl-btn--legend" id="btn-legend" type="button">图例</button>
   </div>
 
-  <div class="legend">
+  <div class="legend" id="mapLegend">
     <strong>图例</strong>
     <div class="legend-row"><span class="legend-line"></span> 铁路（蓝·火车）</div>
     <div class="legend-row"><span class="legend-line legend-line--bus"></span> 大巴（橙·巴士）</div>
-    <div class="legend-row">悬停标记 · 看景点与公交</div>
-    <div class="legend-row">每日详情 · 只显示当天点</div>
+    <div class="legend-row">点击标记 · 查公交与导航</div>
+    <div class="legend-row">顶部日程栏 · 一键切当日</div>
     <div class="legend-row">总览已自动错开重合点</div>
   </div>
-
-  <button class="mobile-toggle" id="mobileToggle">查看行程</button>
 
   <script>
     const DAY_COLORS = {
@@ -2595,17 +3195,154 @@
       ]
     };
 
+    const DAY3_OVERLAY = {
+      hidePinIds: ["tokyo-city-hotel-d3", "tokyo-tower", "ginza-or-asakusa"],
+      badge: "Day3 · 东京市区 · 自由漫游",
+      markers: [
+        { id: "tokyo-city-hotel-d3", type: "hotel", lat: 35.6812, lng: 139.7671, title: "市区酒店续住", price: "待定" },
+        { id: "tokyo-tower", type: "spot", lat: 35.6586, lng: 139.7454, title: "东京塔·芝公园", price: "地标打卡" },
+        { id: "ginza-or-asakusa", type: "spot", lat: 35.7148, lng: 139.7967, title: "银座 / 浅草", price: "二选一" }
+      ],
+      legs: [
+        { fromId: "tokyo-city-hotel-d3", toId: "tokyo-tower", mode: "train", duration: "约 15–25 分", detail: "地铁自由移动" },
+        { fromId: "tokyo-tower", toId: "ginza-or-asakusa", mode: "train", duration: "约 20–30 分", detail: "银座线 / 浅草线" }
+      ]
+    };
+
+    const DAY9_OVERLAY = {
+      hidePinIds: ["day9-depart", "tokyo-return-hotel"],
+      badge: "Day9 · 河口湖返东京 · 缓冲夜",
+      markers: [
+        { id: "day9-depart", type: "onsen", lat: 35.51319, lng: 138.77086, title: "富之湖出发", price: "退房返京" },
+        { id: "tokyo-return-hotel", type: "hotel", lat: 35.6545, lng: 139.7495, title: "芝公园小酒店", price: "1000 元/晚" }
+      ],
+      legs: [
+        { fromId: "day9-depart", toId: "tokyo-return-hotel", mode: "bus", duration: "约 2h50", detail: "新宿高速巴士 · ≈¥2750/人" }
+      ]
+    };
+
+    const DAY10_OVERLAY = {
+      hidePinIds: ["day10-depart", "narita-departure"],
+      badge: "Day10 · 成田 T2 返港 · HB321",
+      markers: [
+        { id: "day10-depart", type: "hotel", lat: 35.6545, lng: 139.7495, title: "芝公园退房", price: "09:30 出发" },
+        { id: "narita-departure", type: "airport", lat: 35.7768, lng: 140.4048, title: "成田 T2 · 15:10" }
+      ],
+      legs: [
+        { fromId: "day10-depart", toId: "narita-departure", mode: "train", duration: "约 65–85 分", detail: "京成 / N’EX · ≈¥1600/人" }
+      ]
+    };
+
     const DAY_OVERLAYS = {
       1: DAY1_OVERLAY,
       2: DAY2_OVERLAY,
+      3: DAY3_OVERLAY,
       4: DAY4_OVERLAY,
       5: DAY5_OVERLAY,
       6: DAY6_OVERLAY,
       7: DAY7_OVERLAY,
-      8: DAY8_OVERLAY
+      8: DAY8_OVERLAY,
+      9: DAY9_OVERLAY,
+      10: DAY10_OVERLAY
+    };
+
+    const DAY_SHORT_NAMES = {
+      1: "抵达",
+      2: "迪士尼",
+      3: "东京",
+      4: "镰仓",
+      5: "强罗",
+      6: "箱根",
+      7: "河口湖",
+      8: "骑行",
+      9: "返京",
+      10: "返港"
     };
 
     let dayDetailLayer = null;
+    let sheetState = "half"; // "peek" | "half" | "full"
+
+    function isMobileLayout() {
+      return window.matchMedia("(max-width: 820px)").matches;
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function buildGoogleMapsSpotUrl(poi) {
+      const q = `${poi.nameJa || poi.name} ${poi.lat},${poi.lng}`;
+      return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}&hl=zh-CN`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("copyToast");
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add("is-on");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("is-on"), 2000);
+    }
+
+    function copyTextWithToast(text, label) {
+      if (!text) return;
+      const done = () => showToast(`已复制${label ? label : ""}：${text}`);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      if (cb) cb();
+    }
+
+    /** 计算地图可视区的安全边距，避免手机底部抽屉或桌面左栏遮挡标记 */
+    function getMapViewportPadding() {
+      if (!isMobileLayout()) {
+        return {
+          topLeft: [436, 36],
+          bottomRight: [48, 36]
+        };
+      }
+      const vh = window.innerHeight || 720;
+      const rawVisible = parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue("--sheet-visible-h")
+      ) || Math.round(vh * 0.46);
+      // 即使当前是 full，镜头构图也按最多 50% 底部高度留白，保证滑回半屏时正好居中
+      const bottomPad = Math.min(Math.round(vh * 0.5), Math.max(150, rawVisible)) + 24;
+      return {
+        topLeft: [36, 134],
+        bottomRight: [36, bottomPad]
+      };
+    }
+
+    function flyToLatLngVisible(latlng, targetZoom, duration = 0.8) {
+      const z = Math.max(map.getZoom(), targetZoom);
+      const pad = getMapViewportPadding();
+      const targetPt = map.project(latlng, z);
+      const offsetX = (pad.bottomRight[0] - pad.topLeft[0]) / 2;
+      const offsetY = (pad.bottomRight[1] - pad.topLeft[1]) / 2;
+      const shiftedLatLng = map.unproject(
+        L.point(targetPt.x + offsetX, targetPt.y + offsetY),
+        z
+      );
+      map.flyTo(shiftedLatLng, z, { duration });
+    }
 
     function ensureDayDetailLayer() {
       if (!dayDetailLayer) dayDetailLayer = L.layerGroup().addTo(map);
@@ -2856,7 +3593,10 @@
           zIndexOffset: 800 + idx * 20,
           riseOnHover: true
         })
-          .on("click", () => focusPoi(m.id, true))
+          .on("click", (ev) => {
+            if (ev && ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+            focusPoi(m.id, true);
+          })
           .addTo(layer);
       });
 
@@ -2876,16 +3616,29 @@
       syncMarkerVisibility();
     }
 
+    function syncMobileDayBar() {
+      const bar = document.getElementById("mobileDayBar");
+      if (!bar) return;
+      bar.querySelectorAll(".mday-pill").forEach((pill) => {
+        const val = pill.dataset.mday === "all" ? null : Number(pill.dataset.mday);
+        const isActive = val === visibleDay;
+        pill.classList.toggle("active", isActive);
+        if (isActive && isMobileLayout()) {
+          pill.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        }
+      });
+    }
+
     function setVisibleDay(day, { fit = true } = {}) {
       visibleDay = day;
-      const dailyTab = document.querySelector('.tab.active[data-tab="daily"]');
-      if (dailyTab && DAY_OVERLAYS[day]) {
+      syncMobileDayBar();
+      if (day != null && DAY_OVERLAYS[day]) {
         showDayOverlay(day);
       } else {
         hideDayOverlay();
       }
       syncMarkerVisibility();
-      if (dailyTab && DAY_OVERLAYS[day]) {
+      if (day != null && DAY_OVERLAYS[day]) {
         DAY_OVERLAYS[day].hidePinIds.forEach((id) => {
           const mk = markersById[id];
           if (mk && markerLayer.hasLayer(mk)) markerLayer.removeLayer(mk);
@@ -2895,9 +3648,12 @@
       rebuildLeaders();
       if (fit && latlngs.length) {
         const bounds = L.latLngBounds(latlngs);
-        map.flyToBounds(bounds.pad(latlngs.length === 1 ? 0.6 : 0.35), {
+        const pad = getMapViewportPadding();
+        map.flyToBounds(bounds.pad(latlngs.length === 1 ? 0.45 : 0.14), {
           duration: 0.75,
-          maxZoom: day == null ? 10 : 12
+          maxZoom: day == null ? 10 : 14,
+          paddingTopLeft: pad.topLeft,
+          paddingBottomRight: pad.bottomRight
         });
       }
       return latlngs;
@@ -2923,7 +3679,10 @@
         }
       );
 
-      marker.on("click", () => focusPoi(poi.id, false));
+      marker.on("click", (ev) => {
+        if (ev && ev.originalEvent) L.DomEvent.stopPropagation(ev.originalEvent);
+        focusPoi(poi.id, true);
+      });
       marker.addTo(markerLayer);
       markersById[poi.id] = marker;
     });
@@ -2931,24 +3690,55 @@
     rebuildRoute();
     rebuildLeaders();
 
-    function fitAll() {
-      setVisibleDay(null, { fit: true });
-      const activeTab = document.querySelector(".tab.active");
-      if (activeTab && activeTab.dataset.tab === "daily") {
-        // 保持在每日详情时仍可手动显示全部
-      }
-    }
-
     map.on("zoomend", () => {
       const wantSpread = map.getZoom() < 10;
       if (wantSpread !== usingSpread) applyMarkerMode(wantSpread);
     });
 
-    map.fitBounds(L.latLngBounds(flatPois.map((p) => poiMapLatLng(p))).pad(0.18));
-
     let activeId = null;
 
-    function focusPoi(id, pan = true) {
+    function hideMobilePoiCard() {
+      const card = document.getElementById("mobilePoiCard");
+      if (card) card.classList.remove("is-on");
+    }
+
+    function showMobilePoiCard(poi) {
+      const card = document.getElementById("mobilePoiCard");
+      if (!card || !poi) return;
+      const gmapsUrl = buildGoogleMapsSpotUrl(poi);
+      card.innerHTML = `
+        <div class="mpoi-head">
+          <div>
+            <div class="mpoi-day">DAY ${String(poi.day).padStart(2, "0")} · ${escapeHtml(poi.date)}</div>
+            <div class="mpoi-title">${escapeHtml(poi.name)}<span class="mpoi-ja">${escapeHtml(poi.nameJa)}</span></div>
+          </div>
+          <button type="button" class="mpoi-close" id="mpoiCloseBtn" aria-label="关闭景点卡片">×</button>
+        </div>
+        <div class="mpoi-desc">${escapeHtml(poi.desc)}</div>
+        <div class="mpoi-transit">公交：${escapeHtml(poi.transit)}</div>
+        <div class="mpoi-actions">
+          <a class="mpoi-btn mpoi-btn--primary" href="${gmapsUrl}" target="_blank" rel="noopener noreferrer">📍 Google 导航</a>
+          <button type="button" class="mpoi-btn" id="mpoiCopyBtn">📋 复制日文名</button>
+          <button type="button" class="mpoi-btn" id="mpoiDayBtn">📖 当日详情</button>
+        </div>
+      `;
+      card.classList.add("is-on");
+      const closeBtn = document.getElementById("mpoiCloseBtn");
+      if (closeBtn) closeBtn.addEventListener("click", hideMobilePoiCard);
+      const copyBtn = document.getElementById("mpoiCopyBtn");
+      if (copyBtn) {
+        copyBtn.addEventListener("click", () => copyTextWithToast(poi.nameJa || poi.name, "日文名"));
+      }
+      const dayBtn = document.getElementById("mpoiDayBtn");
+      if (dayBtn) {
+        dayBtn.addEventListener("click", () => {
+          hideMobilePoiCard();
+          jumpToDayDetail(poi.day, "half");
+        });
+      }
+    }
+
+    function focusPoi(id, pan = true, { fromList = false } = {}) {
       activeId = id;
       const poi = flatPois.find((p) => p.id === id);
       if (poi && visibleDay != null && poi.day !== visibleDay) {
@@ -2960,42 +3750,66 @@
       document.querySelectorAll(".poi-item").forEach((el) => {
         el.classList.toggle("active", el.dataset.id === id);
       });
-      if (poi && pan) {
-        map.flyTo(poiMapLatLng(poi), Math.max(map.getZoom(), 11), { duration: 0.9 });
-        markersById[id].openTooltip();
+      if (poi) {
+        if (isMobileLayout()) {
+          if (fromList && sheetState === "full") {
+            setSheetState("half");
+          }
+          showMobilePoiCard(poi);
+        }
+        if (pan) {
+          flyToLatLngVisible(poiMapLatLng(poi), 11.5, 0.8);
+          if (!isMobileLayout()) {
+            markersById[id].openTooltip();
+          }
+        }
       }
     }
 
+    let currentBudgetFilter = "all"; // "all" | "hotel" | "transit"
+
     function renderBudget() {
-      const transitTotal = budgetItems
-        .filter((i) => i.type === "transit")
-        .reduce((s, i) => s + yenOf(i), 0);
-      const hotelTotal = budgetItems
-        .filter((i) => i.type === "hotel")
-        .reduce((s, i) => s + yenOf(i), 0);
+      const transitItems = budgetItems.filter((i) => i.type === "transit");
+      const hotelItems = budgetItems.filter((i) => i.type === "hotel");
+      const transitTotal = transitItems.reduce((s, i) => s + yenOf(i), 0);
+      const hotelTotal = hotelItems.reduce((s, i) => s + yenOf(i), 0);
       const grand = transitTotal + hotelTotal;
 
-      const rows = budgetItems
-        .filter((item) => item.type === "hotel")
+      const filtered = budgetItems.filter((item) =>
+        currentBudgetFilter === "all" ? true : item.type === currentBudgetFilter
+      );
+
+      const listCards = filtered
         .map((item) => {
-          const tag = '<span class="cost-tag hotel">酒店</span>';
-          return `<tr>
-            <td>D${String(item.day).padStart(2, "0")}</td>
-            <td>${tag}<strong>${item.name}</strong><br /><span style="color:var(--ink-soft)">${item.detail}</span></td>
-            <td class="yen">${formatMoney(item)}</td>
-          </tr>`;
+          const isHotel = item.type === "hotel";
+          const tag = isHotel
+            ? '<span class="cost-tag hotel">酒店</span>'
+            : '<span class="cost-tag transit">交通</span>';
+          const dayColor = DAY_COLORS[item.day] || DAY_COLORS[1];
+          return `<div class="budget-row-card">
+            <div class="budget-row-main">
+              <div class="budget-row-top">
+                <span class="budget-day-pill" style="background:${dayColor}">D${String(item.day).padStart(2, "0")}</span>
+                ${tag}
+                <span class="budget-row-title">${escapeHtml(item.name)}</span>
+              </div>
+              <div class="budget-row-detail">${escapeHtml(item.detail)}</div>
+            </div>
+            <div class="budget-row-amount">${formatMoney(item)}</div>
+          </div>`;
         })
         .join("");
 
       const transitCny = jpyToCny(transitTotal);
       const hotelCnyTotal = jpyToCny(hotelTotal);
       const grandCny = jpyToCny(grand);
-      const hotelCnyQuoted = budgetItems
-        .filter((i) => i.type === "hotel" && i.currency === "CNY" && !i.pending)
+      const hotelCnyQuoted = hotelItems
+        .filter((i) => i.currency === "CNY" && !i.pending)
         .reduce((s, i) => s + moneyOf(i), 0);
-      const hotelNights = budgetItems.filter((i) => i.type === "hotel").length;
+      const hotelNights = hotelItems.length;
 
-      document.getElementById("panel-budget").innerHTML = `
+      const budgetPanel = document.getElementById("panel-budget");
+      budgetPanel.innerHTML = `
         <div class="overview-card">
           <h3>花费估算（2 人）</h3>
           <p style="margin-bottom:12px">明细同时标日元与人民币参考。参考汇率：<b>1 人民币 ≈ ${CNY_TO_JPY} 日元</b>（约 100 日元 ≈ ${(100 / CNY_TO_JPY).toFixed(1)} 人民币），随市浮动，仅供对照。迪士尼门票未计入；机票已购不计入。</p>
@@ -3010,7 +3824,7 @@
               <div class="label">酒店 · ${hotelNights} 晚</div>
               <div class="amount">${formatYen(hotelTotal)}</div>
               <div class="amount-cny">≈ ${formatCny(hotelCnyTotal)}</div>
-              <div class="sub">你给的人民币报价合计 ${formatCny(hotelCnyQuoted)}</div>
+              <div class="sub">已报人民币合计 ${formatCny(hotelCnyQuoted)}</div>
             </div>
             <div class="cost-sum-card total">
               <div class="label">交通 + 酒店合计（参考）</div>
@@ -3019,12 +3833,12 @@
               <div class="sub">按 1 CNY ≈ ${CNY_TO_JPY} JPY 换算 · 不含机票 / 门票 / 餐饮</div>
             </div>
           </div>
-          <table class="cost-table">
-            <thead>
-              <tr><th>日</th><th>项目</th><th style="text-align:right">金额 / 人民币参考</th></tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
+          <div class="budget-filters" role="tablist" aria-label="花费分类筛选">
+            <button type="button" class="budget-filter-btn${currentBudgetFilter === "all" ? " active" : ""}" data-bfilter="all">全部 (${budgetItems.length})</button>
+            <button type="button" class="budget-filter-btn${currentBudgetFilter === "hotel" ? " active" : ""}" data-bfilter="hotel">酒店 (${hotelItems.length})</button>
+            <button type="button" class="budget-filter-btn${currentBudgetFilter === "transit" ? " active" : ""}" data-bfilter="transit">交通 (${transitItems.length})</button>
+          </div>
+          <div class="budget-list">${listCards}</div>
         </div>
         <div class="overview-card">
           <h3>说明</h3>
@@ -3036,24 +3850,97 @@
           </div>
         </div>
       `;
+
+      budgetPanel.querySelectorAll("[data-bfilter]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentBudgetFilter = btn.dataset.bfilter;
+          renderBudget();
+        });
+      });
+    }
+
+    function activateTab(tabName) {
+      document.querySelectorAll(".tab").forEach((t) => {
+        t.classList.toggle("active", t.dataset.tab === tabName);
+      });
+      document.querySelectorAll(".panel").forEach((p) => {
+        p.classList.toggle("active", p.id === `panel-${tabName}`);
+      });
+    }
+
+    function jumpToDayDetail(dayNum, targetSheet = null) {
+      activateTab("daily");
+      const daily = document.getElementById("panel-daily");
+      let targetBlock = null;
+      daily.querySelectorAll(".day-block").forEach((b) => {
+        const match = Number(b.dataset.day) === Number(dayNum);
+        b.classList.toggle("open", match);
+        if (match) targetBlock = b;
+      });
+      if (isMobileLayout() && targetSheet) {
+        setSheetState(targetSheet);
+      }
+      setVisibleDay(Number(dayNum), { fit: true });
+      if (targetBlock) {
+        setTimeout(() => {
+          targetBlock.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 60);
+      }
+    }
+
+    function renderMobileDayBar() {
+      const bar = document.getElementById("mobileDayBar");
+      if (!bar) return;
+      const allBtn = `<button type="button" class="mday-pill active" data-mday="all">全部环线</button>`;
+      const dayBtns = itinerary
+        .map(
+          (d) => `<button type="button" class="mday-pill" data-mday="${d.day}">
+            <span class="mday-pill__dot" style="background:${DAY_COLORS[d.day]}"></span>
+            D${d.day} ${DAY_SHORT_NAMES[d.day] || ""}
+          </button>`
+        )
+        .join("");
+      bar.innerHTML = allBtn + dayBtns;
+
+      bar.querySelectorAll(".mday-pill").forEach((pill) => {
+        pill.addEventListener("click", () => {
+          hideMobilePoiCard();
+          if (pill.dataset.mday === "all") {
+            setVisibleDay(null, { fit: true });
+          } else {
+            const dNum = Number(pill.dataset.mday);
+            const nextState = sheetState === "full" ? "half" : sheetState;
+            jumpToDayDetail(dNum, nextState);
+          }
+        });
+      });
     }
 
     function renderSidebar() {
-      document.getElementById("overview-days").innerHTML = `
-        <h3>日程速览</h3>
+      const overviewDays = document.getElementById("overview-days");
+      overviewDays.innerHTML = `
+        <h3>日程速览 <span style="font-size:11px;font-weight:500;color:var(--ink-soft)">（点击跳转当日地图）</span></h3>
         ${itinerary
           .map(
             (d) => `
-          <div style="display:flex;gap:10px;align-items:flex-start;margin-top:10px">
-            <div style="width:10px;height:10px;border-radius:50%;margin-top:5px;background:${DAY_COLORS[d.day]}"></div>
-            <div>
+          <div class="overview-day-row" data-jump-day="${d.day}">
+            <div style="width:10px;height:10px;border-radius:50%;margin-top:5px;flex-shrink:0;background:${DAY_COLORS[d.day]}"></div>
+            <div style="min-width:0">
               <strong style="font-size:13px">Day ${String(d.day).padStart(2, "0")} · ${d.date}</strong>
               <div style="font-size:12px;color:var(--ink-soft);margin-top:2px">${d.title} · ${d.area}</div>
             </div>
+            <span class="overview-day-arrow">查看 ›</span>
           </div>`
           )
           .join("")}
       `;
+
+      overviewDays.querySelectorAll("[data-jump-day]").forEach((row) => {
+        row.addEventListener("click", () => {
+          const dNum = Number(row.dataset.jumpDay);
+          jumpToDayDetail(dNum, isMobileLayout() ? "half" : null);
+        });
+      });
 
       const daily = document.getElementById("panel-daily");
       daily.innerHTML = itinerary
@@ -3068,17 +3955,22 @@
             : "";
 
           const poiHtml = d.pois
-            .map(
-              (p) => `
+            .map((p) => {
+              const spotUrl = buildGoogleMapsSpotUrl(p);
+              return `
             <div class="poi-item" data-id="${p.id}">
               <div class="poi-dot" style="background:${DAY_COLORS[d.day]}"></div>
-              <div class="poi-text">
-                <strong>${p.name}</strong>
-                <span>${p.desc}</span>
-                <span class="poi-transit">公交：${p.transit}</span>
+              <div class="poi-text" style="flex:1;min-width:0">
+                <strong>${escapeHtml(p.name)}<span class="poi-ja">${escapeHtml(p.nameJa)}</span></strong>
+                <span>${escapeHtml(p.desc)}</span>
+                <span class="poi-transit">公交：${escapeHtml(p.transit)}</span>
+                <div class="poi-actions">
+                  <a class="poi-act-btn" href="${spotUrl}" target="_blank" rel="noopener noreferrer" data-stop-prop="1">📍 Google 地图</a>
+                  <button type="button" class="poi-act-btn poi-act-btn--copy" data-copy-ja="${escapeHtml(p.nameJa || p.name)}">📋 复制日文名</button>
+                </div>
               </div>
-            </div>`
-            )
+            </div>`;
+            })
             .join("");
 
           return `
@@ -3096,7 +3988,7 @@
                 <b>当日交通 · </b>${d.transit}
                 ${
                   d.gmaps
-                    ? `<button type="button" class="gmaps-cta" data-gmaps-day="${d.day}">打开 Google 公交导航 · ${d.gmaps.departureLabel.replace(/\s*（.*$/, "")}</button>`
+                    ? `<button type="button" class="gmaps-cta" data-gmaps-day="${d.day}">🧭 打开 Google 公交导航 · ${d.gmaps.departureLabel.replace(/\s*（.*$/, "")}</button>`
                     : ""
                 }
               </div>
@@ -3111,6 +4003,7 @@
 
       daily.querySelectorAll(".day-head").forEach((btn) => {
         btn.addEventListener("click", () => {
+          hideMobilePoiCard();
           const block = btn.closest(".day-block");
           const willOpen = !block.classList.contains("open");
           daily.querySelectorAll(".day-block").forEach((b) => b.classList.remove("open"));
@@ -3126,7 +4019,18 @@
       daily.querySelectorAll(".poi-item").forEach((el) => {
         el.addEventListener("click", (e) => {
           e.stopPropagation();
-          focusPoi(el.dataset.id, true);
+          focusPoi(el.dataset.id, true, { fromList: true });
+        });
+      });
+
+      daily.querySelectorAll("[data-stop-prop]").forEach((el) => {
+        el.addEventListener("click", (e) => e.stopPropagation());
+      });
+
+      daily.querySelectorAll("[data-copy-ja]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          copyTextWithToast(btn.dataset.copyJa, "日文名");
         });
       });
 
@@ -3271,18 +4175,228 @@
       });
     }
 
+    renderMobileDayBar();
     renderSidebar();
     renderBudget();
     renderTodo();
 
+    /* ================== 手机三档底部抽屉控制 ================== */
+    const sidebar = document.getElementById("sidebar");
+    const sheetHandle = document.getElementById("sheetHandle");
+    const sheetHeader = document.getElementById("sheetHeader");
+    const sheetTabs = document.getElementById("sheetTabs");
+    const sheetSnapBtn = document.getElementById("sheetSnapBtn");
+    const panelScroll = document.getElementById("panelScroll");
+    const mapLegend = document.getElementById("mapLegend");
+    const btnLegend = document.getElementById("btn-legend");
+
+    function getSheetSnapOffsets() {
+      const sheetH = sidebar.offsetHeight || Math.round(window.innerHeight * 0.87);
+      const handleH = sheetHandle ? sheetHandle.offsetHeight : 16;
+      const headerH = sheetHeader ? sheetHeader.offsetHeight : 64;
+      const tabsH = sheetTabs ? sheetTabs.offsetHeight : 54;
+      const safeBottom = parseInt(getComputedStyle(sidebar).paddingBottom, 10) || 0;
+      const peekVisible = handleH + headerH + tabsH + Math.min(safeBottom, 20);
+      const halfVisible = Math.max(peekVisible + 72, Math.round(window.innerHeight * 0.48));
+      return {
+        sheetH,
+        fullY: 0,
+        halfY: Math.max(0, sheetH - halfVisible),
+        peekY: Math.max(0, sheetH - peekVisible),
+        peekVisible,
+        halfVisible
+      };
+    }
+
+    function updateSnapButtonLabel() {
+      if (!sheetSnapBtn) return;
+      if (sheetState === "peek") {
+        sheetSnapBtn.textContent = "▲ 展开行程";
+      } else if (sheetState === "half") {
+        sheetSnapBtn.textContent = "▲ 全屏阅读";
+      } else {
+        sheetSnapBtn.textContent = "▼ 半屏看图";
+      }
+    }
+
+    function setSheetState(nextState) {
+      sheetState = nextState;
+      sidebar.dataset.sheet = nextState;
+      document.body.classList.toggle("sheet-is-full", isMobileLayout() && nextState === "full");
+      if (!isMobileLayout()) {
+        sidebar.style.removeProperty("--sheet-y");
+        document.documentElement.style.setProperty("--sheet-visible-h", "0px");
+        return;
+      }
+      const m = getSheetSnapOffsets();
+      const targetY =
+        nextState === "full" ? m.fullY : nextState === "half" ? m.halfY : m.peekY;
+      const visibleH = Math.max(0, m.sheetH - targetY);
+      sidebar.style.setProperty("--sheet-y", `${targetY}px`);
+      document.documentElement.style.setProperty("--sheet-visible-h", `${visibleH}px`);
+      updateSnapButtonLabel();
+    }
+
+    if (sheetSnapBtn) {
+      sheetSnapBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (sheetState === "peek") setSheetState("half");
+        else if (sheetState === "half") setSheetState("full");
+        else setSheetState("half");
+      });
+    }
+
+    if (sheetHandle) {
+      sheetHandle.addEventListener("click", () => {
+        if (!isMobileLayout()) return;
+        if (sheetState === "peek") setSheetState("half");
+        else if (sheetState === "half") setSheetState("full");
+        else setSheetState("peek");
+      });
+    }
+
+    // 手势上下拖拽抽屉（覆盖顶部手柄 + 标题栏 + 标签栏）
+    let dragInfo = null;
+
+    function attachSheetDrag(zone) {
+      if (!zone) return;
+      zone.addEventListener(
+        "touchstart",
+        (e) => {
+          if (!isMobileLayout() || e.touches.length !== 1) return;
+          const m = getSheetSnapOffsets();
+          const startStateY =
+            sheetState === "full" ? m.fullY : sheetState === "half" ? m.halfY : m.peekY;
+          dragInfo = {
+            startClientY: e.touches[0].clientY,
+            lastClientY: e.touches[0].clientY,
+            lastTime: performance.now(),
+            velocityY: 0,
+            startSheetY: startStateY,
+            currentSheetY: startStateY,
+            moved: false,
+            metrics: m
+          };
+        },
+        { passive: true }
+      );
+
+      zone.addEventListener(
+        "touchmove",
+        (e) => {
+          if (!dragInfo || !isMobileLayout()) return;
+          const clientY = e.touches[0].clientY;
+          const dy = clientY - dragInfo.startClientY;
+          if (!dragInfo.moved && Math.abs(dy) < 7) return;
+          dragInfo.moved = true;
+          sidebar.classList.add("is-dragging");
+          if (e.cancelable) e.preventDefault();
+
+          const now = performance.now();
+          const dt = Math.max(1, now - dragInfo.lastTime);
+          dragInfo.velocityY = (clientY - dragInfo.lastClientY) / dt;
+          dragInfo.lastClientY = clientY;
+          dragInfo.lastTime = now;
+
+          const m = dragInfo.metrics;
+          const clampedY = Math.min(
+            m.peekY + 24,
+            Math.max(0, dragInfo.startSheetY + dy)
+          );
+          dragInfo.currentSheetY = clampedY;
+          sidebar.style.setProperty("--sheet-y", `${clampedY}px`);
+          document.documentElement.style.setProperty(
+            "--sheet-visible-h",
+            `${Math.max(0, m.sheetH - clampedY)}px`
+          );
+        },
+        { passive: false }
+      );
+
+      zone.addEventListener(
+        "touchend",
+        () => {
+          if (!dragInfo) return;
+          const info = dragInfo;
+          dragInfo = null;
+          sidebar.classList.remove("is-dragging");
+          if (!info.moved) return;
+
+          const m = info.metrics;
+          const y = info.currentSheetY;
+          const v = info.velocityY; // >0 向下滑，<0 向上滑
+
+          let next = sheetState;
+          if (v < -0.45) {
+            next = sheetState === "peek" ? "half" : "full";
+          } else if (v > 0.45) {
+            next = sheetState === "full" ? "half" : "peek";
+          } else {
+            const candidates = [
+              { state: "full", dist: Math.abs(y - m.fullY) },
+              { state: "half", dist: Math.abs(y - m.halfY) },
+              { state: "peek", dist: Math.abs(y - m.peekY) }
+            ];
+            candidates.sort((a, b) => a.dist - b.dist);
+            next = candidates[0].state;
+          }
+          setSheetState(next);
+        },
+        { passive: true }
+      );
+    }
+
+    attachSheetDrag(sheetHandle);
+    attachSheetDrag(sheetHeader);
+    attachSheetDrag(sheetTabs);
+
+    // 内容区滚到最顶部时继续下拉可顺滑收起到半屏
+    let scrollPullStartY = null;
+    if (panelScroll) {
+      panelScroll.addEventListener(
+        "touchstart",
+        (e) => {
+          if (isMobileLayout() && panelScroll.scrollTop <= 0) {
+            scrollPullStartY = e.touches[0].clientY;
+          } else {
+            scrollPullStartY = null;
+          }
+        },
+        { passive: true }
+      );
+      panelScroll.addEventListener(
+        "touchend",
+        (e) => {
+          if (scrollPullStartY == null || !isMobileLayout()) return;
+          const dy = e.changedTouches[0].clientY - scrollPullStartY;
+          scrollPullStartY = null;
+          if (panelScroll.scrollTop <= 0 && dy > 70) {
+            setSheetState(sheetState === "full" ? "half" : "peek");
+          }
+        },
+        { passive: true }
+      );
+    }
+
+    /* ================== 标签栏、图例与地图控制 ================== */
     document.querySelectorAll(".tab").forEach((tab) => {
       tab.addEventListener("click", () => {
-        document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
-        tab.classList.add("active");
-        document.getElementById(`panel-${tab.dataset.tab}`).classList.add("active");
+        const wasActive = tab.classList.contains("active");
+        const tabName = tab.dataset.tab;
+        hideMobilePoiCard();
 
-        if (tab.dataset.tab === "daily") {
+        if (isMobileLayout()) {
+          if (sheetState === "peek") {
+            setSheetState(tabName === "budget" || tabName === "todo" ? "full" : "half");
+          } else if (wasActive) {
+            // 再次点击当前标签：在半屏与全屏间轻松切换
+            setSheetState(sheetState === "full" ? "half" : "full");
+          }
+        }
+
+        activateTab(tabName);
+
+        if (tabName === "daily") {
           const openBlock = document.querySelector("#panel-daily .day-block.open");
           const dayNum = openBlock ? Number(openBlock.dataset.day) : 1;
           if (!openBlock) {
@@ -3290,98 +4404,81 @@
             if (first) first.classList.add("open");
           }
           setVisibleDay(dayNum || 1, { fit: true });
-        } else if (tab.dataset.tab === "overview" || tab.dataset.tab === "todo") {
+        } else if (tabName === "overview" || tabName === "todo") {
           setVisibleDay(null, { fit: true });
         }
       });
     });
 
     document.getElementById("btn-fit").addEventListener("click", () => {
+      hideMobilePoiCard();
+      if (isMobileLayout() && sheetState === "full") setSheetState("peek");
       setVisibleDay(null, { fit: true });
     });
 
+    if (btnLegend && mapLegend) {
+      btnLegend.addEventListener("click", (e) => {
+        e.stopPropagation();
+        mapLegend.classList.toggle("mobile-open");
+      });
+    }
+
     let playTimer = null;
     document.getElementById("btn-play").addEventListener("click", () => {
+      const playBtn = document.getElementById("btn-play");
       if (playTimer) {
         clearInterval(playTimer);
         playTimer = null;
-        document.getElementById("btn-play").textContent = "沿路线浏览";
+        playBtn.textContent = "路线巡览";
         return;
+      }
+      if (isMobileLayout() && sheetState !== "peek") {
+        setSheetState("peek");
       }
       setVisibleDay(null, { fit: false });
       let i = 0;
-      document.getElementById("btn-play").textContent = "停止浏览";
+      playBtn.textContent = "停止巡览";
       focusPoi(flatPois[0].id, true);
       playTimer = setInterval(() => {
         i += 1;
         if (i >= flatPois.length) {
           clearInterval(playTimer);
           playTimer = null;
-          document.getElementById("btn-play").textContent = "沿路线浏览";
+          playBtn.textContent = "路线巡览";
           return;
         }
         focusPoi(flatPois[i].id, true);
-      }, 1800);
+      }, 2000);
     });
 
-    const sidebar = document.getElementById("sidebar");
-    const mobileToggle = document.getElementById("mobileToggle");
-    const mobileScrim = document.getElementById("mobileScrim");
-
-    function isMobileLayout() {
-      return window.matchMedia("(max-width: 820px)").matches;
-    }
-
-    function setSidebarOpen(open) {
-      sidebar.classList.toggle("open", open);
-      mobileToggle.textContent = open ? "收起" : "行程";
-      if (mobileScrim) {
-        mobileScrim.classList.remove("is-on");
-        mobileScrim.setAttribute("aria-hidden", "true");
-      }
-      document.body.style.overflow = "";
-    }
-
-    mobileToggle.addEventListener("click", () => {
-      setSidebarOpen(!sidebar.classList.contains("open"));
-    });
-    if (isMobileLayout()) setSidebarOpen(false);
-
-    // 手机：点地图空白处收起左侧小侧栏
+    // 手机：点地图空白处关闭图例与景点浮卡，并将抽屉退回迷你态腾出视野
     map.on("click", () => {
-      if (isMobileLayout() && sidebar.classList.contains("open")) setSidebarOpen(false);
+      if (mapLegend) mapLegend.classList.remove("mobile-open");
+      if (isMobileLayout()) {
+        hideMobilePoiCard();
+        if (sheetState !== "peek") setSheetState("peek");
+      }
     });
 
-    // 左侧面板向左滑关闭
-    let touchStartX = null;
-    sidebar.addEventListener(
-      "touchstart",
-      (e) => {
-        if (!isMobileLayout() || !sidebar.classList.contains("open")) return;
-        touchStartX = e.touches[0].clientX;
-      },
-      { passive: true }
-    );
-    sidebar.addEventListener(
-      "touchend",
-      (e) => {
-        if (touchStartX == null) return;
-        const dx = e.changedTouches[0].clientX - touchStartX;
-        touchStartX = null;
-        if (dx < -50) setSidebarOpen(false);
-      },
-      { passive: true }
-    );
+    // 初始化默认抽屉高度与全景视野
+    function initResponsiveView() {
+      if (isMobileLayout()) {
+        setSheetState("half");
+      } else {
+        setSheetState("half");
+      }
+      const pad = getMapViewportPadding();
+      map.fitBounds(L.latLngBounds(flatPois.map((p) => poiMapLatLng(p))).pad(0.14), {
+        paddingTopLeft: pad.topLeft,
+        paddingBottomRight: pad.bottomRight
+      });
+    }
+
+    initResponsiveView();
 
     window.addEventListener("resize", () => {
-      if (!isMobileLayout()) {
-        sidebar.classList.add("open");
-        if (mobileScrim) mobileScrim.classList.remove("is-on");
-        document.body.style.overflow = "";
-        mobileToggle.textContent = "查看行程";
-      } else if (!sidebar.classList.contains("open")) {
-        mobileToggle.textContent = "行程";
-      }
+      map.invalidateSize();
+      setSheetState(sheetState);
     });
   </script>
 </body>
